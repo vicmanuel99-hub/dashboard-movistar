@@ -420,7 +420,60 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
       margin-bottom: 8px;
+    }
+    .comment-search-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .comment-search-controls input[type="text"] {
+      padding: 5px 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 12px;
+      min-width: 210px;
+      background: #f8fafc;
+    }
+    .comment-search-controls input[type="text"]:focus {
+      outline: none;
+      border-color: #0f4c4c;
+      background: #ffffff;
+    }
+    .btn-search-op {
+      background: #0f4c4c;
+      color: #ffffff;
+      border: none;
+      padding: 6px 11px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-search-op:hover { background: #166666; }
+    .btn-clear-op {
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-clear-op:hover { background: #e2e8f0; }
+    .comment-check-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      color: #475569;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
     }
     .wrap-comment {
       white-space: normal;
@@ -497,8 +550,17 @@
 
         <div class="sub-card" style="margin-top:0;">
           <div class="sub-card-head">
-            <strong style="color:#833c0c; font-size:13px;">DETALLE NOTAS BAJAS (&lt; 4,00) — 3 COMENTARIOS UNIDOS</strong>
-            <button class="btn-export" onclick="exportTableCSV('tbl-calidad-bajas', 'Notas_Bajas.csv')">CSV</button>
+            <strong id="titulo-comentarios-calidad" style="color:#833c0c; font-size:13px;">DETALLE NOTAS BAJAS (&lt; 4,00) — 3 COMENTARIOS UNIDOS</strong>
+            <div class="comment-search-controls">
+              <input type="text" id="search-comentarios-op" list="datalist-ops-comentarios" placeholder="Operador o matrícula..." onkeydown="if(event.key==='Enter'){buscarComentariosOperador();}" oninput="onInputComentariosOp()" onchange="if(this.value.trim()){buscarComentariosOperador();}">
+              <datalist id="datalist-ops-comentarios"></datalist>
+              <button type="button" class="btn-search-op" onclick="buscarComentariosOperador()">🔍 Buscar operador</button>
+              <button type="button" id="btn-clear-comentarios-op" class="btn-clear-op" onclick="limpiarBusquedaComentarios()" style="display:none;">✕ Ver notas bajas</button>
+              <label id="wrap-incluir-sin-texto" class="comment-check-wrap" style="display:none;" title="Incluir encuestas del operador que no tienen comentario escrito">
+                <input type="checkbox" id="chk-incluir-sin-texto" onchange="renderComentariosCalidad()"> Incluir sin texto
+              </label>
+              <button class="btn-export" onclick="exportarComentariosCalidadCSV()">CSV</button>
+            </div>
           </div>
           <div class="table-container" style="max-height:320px;" id="container-calidad-bajas"></div>
         </div>
@@ -645,7 +707,7 @@
   // URL DE TU GOOGLE APPS SCRIPT
   const API_URL = "https://script.google.com/macros/s/AKfycbwS8Wl4NavuItAyrC5OCi1ij2udkxHpJn0E5N8tQHwFy3uUFWaUeoeYMt9HjBeydwKO/exec";
 
-  // PLANTILLA COMPLETA DE 34 OPERADORES (MATRÍCULA -> NOMBRE)
+  // PLANTILLA COMPLETA DE 36 OPERADORES (MATRÍCULA -> NOMBRE)
   const DB_OPERADORES = {
     "T756315": "AREVALO ACUÑA, HILDELBRANDO",
     "T756311": "MIRANDA LOPEZ, JENNY",
@@ -680,8 +742,18 @@
     "T754411": "AVALOS ROMAN, MARCOS ANTONIO",
     "T761088": "JARA LLANTOY, RAFAEL AUGUSTO",
     "T761102": "MEJIA GAVILAN, STEVEN",
-    "T758694": "ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO"
+    "T758694": "ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO",
+    "T764610": "VILLANUEVA CCOYLLO, FLOR DE MARÍA",
+    "T764611": "DELGADO CASTILLO, ANTONY NICOL"
   };
+
+  function resolverCentroCalidad(rawCentro) {
+    const c = String(rawCentro || '').trim().toUpperCase();
+    if (!c || c === 'SIN CENTRO' || c === '#N/A' || c === 'N/A' || c === '0' || c === '-') {
+      return 'SIN CENTRO';
+    }
+    return c;
+  }
 
   function getNombreOperador(mat, fallback) {
     const m = String(mat || '').trim().toUpperCase();
@@ -694,6 +766,8 @@
   let rawTMO = [];
   let sortCalidad = { col: 'prom', dir: 'asc' };
   let sortTMO = { col: 'tmo', dir: 'desc' };
+  let calidadComentariosAll = [];
+  let filtroOperadorComentarios = '';
 
   (function mostrarFechaHoy() {
     const hoy = new Date();
@@ -903,12 +977,28 @@
     if (!rawCalidad.length) return;
     const keys = Object.keys(rawCalidad[0] || {});
     const colC = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
-    const centros = new Set(rawCalidad.map(r => String(r[colC] || '').trim().toUpperCase()).filter(Boolean));
+    const colN = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const centros = new Set();
+    rawCalidad.forEach(r => {
+      const rawNota = r[colN];
+      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
+      if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
+      centros.add(resolverCentroCalidad(r[colC]));
+    });
     const sel = document.getElementById('filter-centro-calidad');
     sel.innerHTML = `<option value="TODOS">Todos los centros</option>`;
     Array.from(centros).sort().forEach(c => {
       sel.innerHTML += `<option value="${c}" ${c === 'LIMA' ? 'selected' : ''}>Centro: ${c}</option>`;
     });
+  }
+
+  function seleccionarCentroCalidad(centro) {
+    const sel = document.getElementById('filter-centro-calidad');
+    if (!sel) return;
+    if (Array.from(sel.options).some(o => o.value === centro)) {
+      sel.value = centro;
+      renderCalidadUI();
+    }
   }
 
   async function handleCalidadUpload(e) {
@@ -952,7 +1042,7 @@
     const fechasSet = new Set();
     const mapOps = {};
     const mapCentros = {};
-    const bajas = [];
+    const comentariosAll = [];
 
     if (centroSel === 'LIMA') {
       Object.entries(DB_OPERADORES).forEach(([mat, nom]) => {
@@ -961,40 +1051,59 @@
     }
 
     rawCalidad.forEach(r => {
-      const centro = String(r[colCentro] || 'SIN CENTRO').trim().toUpperCase();
+      const centro = resolverCentroCalidad(r[colCentro]);
       const mat = String(r[colMat] || '').trim().toUpperCase();
       const rawNota = r[colNota];
       if (rawNota === "" || rawNota === null || rawNota === undefined) return;
       const nota = parseFloat(String(rawNota).replace(',', '.'));
       if (isNaN(nota)) return;
 
-      if (!mapCentros[centro]) mapCentros[centro] = { nombre: centro, sum: 0, count: 0 };
+      const fecha = formatDDMM(r[colFecha]);
+      const matDisplay = mat || 'SIN MATRÍCULA';
+      const fechaDisplay = fecha || (centro === 'SIN CENTRO' ? 'SIN FECHA' : '');
+
+      if (!mapCentros[centro]) mapCentros[centro] = { nombre: centro, sum: 0, count: 0, detalles: [] };
       mapCentros[centro].sum += nota;
       mapCentros[centro].count += 1;
+      if (centro === 'SIN CENTRO') {
+        mapCentros[centro].detalles.push({
+          mat: matDisplay,
+          nombre: mat ? getNombreOperador(mat, '') : 'SIN MATRÍCULA',
+          fecha: fecha || 'Sin fecha',
+          nota
+        });
+      }
 
       if (centroSel !== 'TODOS' && centro !== centroSel) return;
-      const fecha = formatDDMM(r[colFecha]);
-      if (!mat || !fecha) return;
+      if (centro !== 'SIN CENTRO' && (!mat || !fecha)) return;
 
-      fechasSet.add(fecha);
-      if (!mapOps[mat]) mapOps[mat] = { mat, nombre: getNombreOperador(mat, ''), fechas: {}, sum: 0, count: 0 };
-      if (!mapOps[mat].fechas[fecha]) mapOps[mat].fechas[fecha] = { sum: 0, count: 0 };
+      const keyMat = matDisplay;
+      fechasSet.add(fechaDisplay);
+      if (!mapOps[keyMat]) mapOps[keyMat] = { mat: keyMat, nombre: mat ? getNombreOperador(mat, '') : 'SIN MATRÍCULA', fechas: {}, sum: 0, count: 0 };
+      if (!mapOps[keyMat].fechas[fechaDisplay]) mapOps[keyMat].fechas[fechaDisplay] = { sum: 0, count: 0 };
 
-      mapOps[mat].fechas[fecha].sum += nota;
-      mapOps[mat].fechas[fecha].count += 1;
-      mapOps[mat].sum += nota;
-      mapOps[mat].count += 1;
+      mapOps[keyMat].fechas[fechaDisplay].sum += nota;
+      mapOps[keyMat].fechas[fechaDisplay].count += 1;
+      mapOps[keyMat].sum += nota;
+      mapOps[keyMat].count += 1;
 
-      if (nota < 4) {
-        const p = [];
-        if (colC1 && String(r[colC1] || '').trim()) p.push(`<b>[Motivo Sat]:</b> ${String(r[colC1]).trim()}`);
-        if (colC2 && String(r[colC2] || '').trim()) p.push(`<b>[No Resolución]:</b> ${String(r[colC2]).trim()}`);
-        if (colC3 && String(r[colC3] || '').trim()) p.push(`<b>[Comentario]:</b> ${String(r[colC3]).trim()}`);
-        bajas.push({ fecha, mat, nombre: mapOps[mat].nombre, nota, texto: p.join('<br>') || '-' });
-      }
+      const p = [];
+      if (colC1 && String(r[colC1] || '').trim()) p.push(`<b>[Motivo Sat]:</b> ${escapeHtml(String(r[colC1]).trim())}`);
+      if (colC2 && String(r[colC2] || '').trim()) p.push(`<b>[No Resolución]:</b> ${escapeHtml(String(r[colC2]).trim())}`);
+      if (colC3 && String(r[colC3] || '').trim()) p.push(`<b>[Comentario]:</b> ${escapeHtml(String(r[colC3]).trim())}`);
+      comentariosAll.push({
+        fecha: fechaDisplay,
+        mat: keyMat,
+        nombre: mapOps[keyMat].nombre,
+        nota,
+        tieneTexto: p.length > 0,
+        texto: p.join('<br>') || '-'
+      });
     });
 
     const fechasOrd = Array.from(fechasSet).sort((a, b) => {
+      if (a === 'SIN FECHA') return 1;
+      if (b === 'SIN FECHA') return -1;
       const [da, ma] = a.split('/').map(Number);
       const [db, mb] = b.split('/').map(Number);
       return (ma - mb) || (da - db);
@@ -1085,18 +1194,155 @@
     let htmlC = `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Encuestas</th><th style="top:0;">Promedio</th></tr></thead><tbody>`;
     Object.values(mapCentros).sort((a, b) => (b.sum / b.count) - (a.sum / a.count)).forEach(c => {
       const p = (c.sum / c.count).toFixed(2).replace('.', ',');
-      htmlC += `<tr style="${c.nombre === 'LIMA' ? 'background:#fef9c3; font-weight:700;' : ''}"><td style="text-align:left;">${c.nombre}</td><td>${c.count}</td><td>${p}</td></tr>`;
+      if (c.nombre === 'SIN CENTRO') {
+        const detalleHtml = (c.detalles || []).map(d => {
+          const nomTxt = d.nombre && d.nombre !== d.mat ? `${escapeHtml(d.mat)} — ${escapeHtml(d.nombre)}` : escapeHtml(d.mat);
+          return `<div>• ${nomTxt} <span style="color:#64748b;">(${escapeHtml(d.fecha)} · Nota: ${d.nota.toFixed(2).replace('.', ',')})</span></div>`;
+        }).join('');
+        htmlC += `<tr style="background:#fee2e2; color:#991b1b; font-weight:700; cursor:pointer;" title="Haz clic para filtrar solo encuestas SIN CENTRO" onclick="seleccionarCentroCalidad('SIN CENTRO')"><td style="text-align:left; white-space:normal;">⚠️ SIN CENTRO<div style="font-size:11px; font-weight:500; color:#7f1d1d; margin-top:3px; line-height:1.35;">${detalleHtml}</div></td><td>${c.count}</td><td>${p}</td></tr>`;
+      } else {
+        htmlC += `<tr style="${c.nombre === 'LIMA' ? 'background:#fef9c3; font-weight:700;' : ''} cursor:pointer;" title="Haz clic para filtrar este centro" onclick="seleccionarCentroCalidad('${escapeHtml(c.nombre)}')"><td style="text-align:left;">${escapeHtml(c.nombre)}</td><td>${c.count}</td><td>${p}</td></tr>`;
+      }
     });
     htmlC += `</tbody></table>`;
     document.getElementById('container-calidad-centros').innerHTML = htmlC;
 
-    let htmlB = `<table id="tbl-calidad-bajas" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">Fecha</th><th style="top:0;">Matrícula</th><th style="top:0;">Operador</th><th style="top:0;">Nota</th><th style="top:0;">Comentarios / Motivos (3 columnas)</th></tr></thead><tbody>`;
-    if (!bajas.length) htmlB += `<tr><td colspan="5">Sin notas menores a 4,00</td></tr>`;
-    else bajas.forEach(b => {
-      htmlB += `<tr><td>${b.fecha}</td><td>${b.mat}</td><td style="text-align:left;"><strong>${b.nombre}</strong></td><td class="celda-naranja">${b.nota.toFixed(2).replace('.', ',')}</td><td class="wrap-comment">${b.texto}</td></tr>`;
+    calidadComentariosAll = comentariosAll;
+    const dlOps = document.getElementById('datalist-ops-comentarios');
+    if (dlOps) {
+      const opsOrd = Object.values(mapOps).sort((a, b) => a.nombre.localeCompare(b.nombre));
+      dlOps.innerHTML = opsOrd.map(o => `<option value="${escapeHtml(o.nombre)} (${escapeHtml(o.mat)})"></option>`).join('');
+    }
+    renderComentariosCalidad();
+  }
+
+  function normalizarTexto(s) {
+    return String(s || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase()
+      .trim();
+  }
+
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function buscarComentariosOperador() {
+    const input = document.getElementById('search-comentarios-op');
+    if (!input) return;
+    const val = input.value.trim();
+    if (!val) {
+      if (filtroOperadorComentarios) {
+        limpiarBusquedaComentarios();
+      } else {
+        input.focus();
+        const st = document.getElementById('status-calidad');
+        if (st) st.innerHTML = `ℹ️ Escribe o selecciona el nombre o matrícula de un operador en la búsqueda de comentarios.`;
+      }
+      return;
+    }
+    filtroOperadorComentarios = val;
+    renderComentariosCalidad();
+  }
+
+  function onInputComentariosOp() {
+    const input = document.getElementById('search-comentarios-op');
+    if (input && !input.value.trim() && filtroOperadorComentarios) {
+      filtroOperadorComentarios = '';
+      renderComentariosCalidad();
+    }
+  }
+
+  function limpiarBusquedaComentarios() {
+    const input = document.getElementById('search-comentarios-op');
+    const chk = document.getElementById('chk-incluir-sin-texto');
+    if (input) input.value = '';
+    if (chk) chk.checked = false;
+    filtroOperadorComentarios = '';
+    renderComentariosCalidad();
+  }
+
+  function renderComentariosCalidad() {
+    const tituloEl = document.getElementById('titulo-comentarios-calidad');
+    const btnClear = document.getElementById('btn-clear-comentarios-op');
+    const wrapChk = document.getElementById('wrap-incluir-sin-texto');
+    const chkIncluir = document.getElementById('chk-incluir-sin-texto');
+    const container = document.getElementById('container-calidad-bajas');
+    if (!container) return;
+
+    const ordenarFechaDesc = arr => arr.slice().sort((a, b) => {
+      if (a.fecha === 'SIN FECHA') return 1;
+      if (b.fecha === 'SIN FECHA') return -1;
+      const [da, ma] = String(a.fecha || '').split('/').map(Number);
+      const [db, mb] = String(b.fecha || '').split('/').map(Number);
+      return ((mb || 0) - (ma || 0)) || ((db || 0) - (da || 0));
     });
+
+    let lista = [];
+    let emptyMsg = 'Sin notas menores a 4,00';
+
+    if (!filtroOperadorComentarios) {
+      if (btnClear) btnClear.style.display = 'none';
+      if (wrapChk) wrapChk.style.display = 'none';
+      lista = calidadComentariosAll.filter(c => c.nota < 4);
+      if (tituloEl) {
+        tituloEl.style.color = '#833c0c';
+        tituloEl.textContent = `DETALLE NOTAS BAJAS (< 4,00) — 3 COMENTARIOS UNIDOS (${lista.length})`;
+      }
+    } else {
+      if (btnClear) btnClear.style.display = 'inline-block';
+      if (wrapChk) wrapChk.style.display = 'inline-flex';
+      const qNorm = normalizarTexto(filtroOperadorComentarios);
+      const todasDelOp = calidadComentariosAll.filter(item => {
+        const hay1 = normalizarTexto(`${item.nombre} (${item.mat})`);
+        const hay2 = normalizarTexto(`${item.mat} ${item.nombre}`);
+        return hay1.includes(qNorm) || hay2.includes(qNorm);
+      });
+      const incluirSinTexto = chkIncluir ? chkIncluir.checked : false;
+      lista = ordenarFechaDesc(incluirSinTexto ? todasDelOp : todasDelOp.filter(c => c.tieneTexto));
+
+      const uniqueOps = new Set(todasDelOp.map(c => `${c.nombre} (${c.mat})`));
+      const labelOp = uniqueOps.size === 1 ? Array.from(uniqueOps)[0] : filtroOperadorComentarios.toUpperCase();
+
+      if (tituloEl) {
+        tituloEl.style.color = '#0f4c4c';
+        tituloEl.textContent = incluirSinTexto
+          ? `COMENTARIOS DE ${labelOp} — ${lista.length} ENCUESTA(S) (TODAS LAS NOTAS)`
+          : `COMENTARIOS DE ${labelOp} — ${lista.length} CON TEXTO (DE ${todasDelOp.length} ENCUESTAS)`;
+      }
+
+      if (!todasDelOp.length) {
+        emptyMsg = `No se encontraron encuestas para "${escapeHtml(filtroOperadorComentarios)}" en el centro seleccionado.`;
+      } else if (!lista.length) {
+        emptyMsg = `Este operador tiene ${todasDelOp.length} encuesta(s), pero ninguna tiene comentarios escritos. <button type="button" class="btn-clear-op" style="margin-left:6px;" onclick="document.getElementById('chk-incluir-sin-texto').checked=true; renderComentariosCalidad();">Ver sus ${todasDelOp.length} encuesta(s)</button>`;
+      }
+    }
+
+    let htmlB = `<table id="tbl-calidad-bajas" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">Fecha</th><th style="top:0;">Matrícula</th><th style="top:0;">Operador</th><th style="top:0;">Nota</th><th style="top:0;">Comentarios / Motivos (3 columnas)</th></tr></thead><tbody>`;
+    if (!lista.length) {
+      htmlB += `<tr><td colspan="5">${emptyMsg}</td></tr>`;
+    } else {
+      lista.forEach(b => {
+        const clsNota = b.nota >= 4.5 ? 'celda-verde' : (b.nota < 4.0 ? 'celda-naranja' : 'celda-amarilla');
+        htmlB += `<tr><td>${escapeHtml(b.fecha)}</td><td>${escapeHtml(b.mat)}</td><td style="text-align:left;"><strong>${escapeHtml(b.nombre)}</strong></td><td class="${clsNota}">${b.nota.toFixed(2).replace('.', ',')}</td><td class="wrap-comment">${b.texto}</td></tr>`;
+      });
+    }
     htmlB += `</tbody></table>`;
-    document.getElementById('container-calidad-bajas').innerHTML = htmlB;
+    container.innerHTML = htmlB;
+  }
+
+  function exportarComentariosCalidadCSV() {
+    if (filtroOperadorComentarios) {
+      const safeName = normalizarTexto(filtroOperadorComentarios).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 35) || 'Operador';
+      exportTableCSV('tbl-calidad-bajas', `Comentarios_${safeName}.csv`);
+    } else {
+      exportTableCSV('tbl-calidad-bajas', 'Notas_Bajas.csv');
+    }
   }
 
   // =====================================================================
