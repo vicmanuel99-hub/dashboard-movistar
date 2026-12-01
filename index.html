@@ -965,6 +965,8 @@
   let calidadMesActual = getMesKeyHoy();
   let calidadCloudFecha = '';
   let calidadCargadaDeNube = false;
+  let tmoCargadaDeNube = false;
+  let cargaInicialPromise = null;
   let calidadMesesModificados = new Set();
 
   let rawTMO = [];
@@ -1148,7 +1150,9 @@
   // =====================================================================
   // CARGA AUTOMÁTICA DESDE GOOGLE SHEETS AL ABRIR LA PÁGINA
   // =====================================================================
-  window.addEventListener('DOMContentLoaded', cargarDesdeNube);
+  window.addEventListener('DOMContentLoaded', () => {
+    cargaInicialPromise = cargarDesdeNube();
+  });
 
   async function cargarDesdeNube() {
     const badge = document.getElementById('cloud-global-status');
@@ -1159,6 +1163,7 @@
 
       // Cargar Calidad si existe en la nube (agrupada por historial mensual)
       calidadCargadaDeNube = true;
+      tmoCargadaDeNube = true;
       calidadMesesModificados.clear();
       if (data.calidad && Array.isArray(data.calidad.datos) && data.calidad.datos.length > 0) {
         calidadCloudFecha = data.calidad.fecha || '';
@@ -1200,9 +1205,51 @@
     }
   }
 
+  function formatearRangoFechas(lista) {
+    if (!lista || !lista.length) return '';
+    if (lista.length === 1) return lista[0];
+    return `${lista[0]} al ${lista[lista.length - 1]} (${lista.length}d)`;
+  }
+
+  function combinarRegistrosPorFecha(existentes, nuevos, extraerFechaFn) {
+    const fechasNuevas = new Set();
+    let nuevosSinFecha = false;
+    (nuevos || []).forEach(r => {
+      const f = extraerFechaFn(r);
+      if (f) fechasNuevas.add(f);
+      else nuevosSinFecha = true;
+    });
+
+    const conservados = [];
+    const fechasConservadas = new Set();
+    const fechasReemplazadas = new Set();
+    (existentes || []).forEach(r => {
+      const f = extraerFechaFn(r);
+      if (f) {
+        if (fechasNuevas.has(f)) {
+          fechasReemplazadas.add(f);
+        } else {
+          conservados.push(r);
+          fechasConservadas.add(f);
+        }
+      } else if (!nuevosSinFecha) {
+        conservados.push(r);
+      }
+    });
+
+    const fechasAgregadas = Array.from(fechasNuevas).filter(f => !fechasReemplazadas.has(f));
+    return {
+      combinados: conservados.concat(nuevos || []),
+      fechasNuevas: sortDDMMList(Array.from(fechasNuevas)),
+      fechasReemplazadas: sortDDMMList(Array.from(fechasReemplazadas)),
+      fechasAgregadas: sortDDMMList(fechasAgregadas),
+      fechasConservadas: sortDDMMList(Array.from(fechasConservadas))
+    };
+  }
+
   let guardandoEnNube = { calidad: false, tmo: false };
 
-  async function guardarEnNube(tipo) {
+  async function guardarEnNube(tipo, detalleExtra = '') {
     if (guardandoEnNube[tipo]) return;
     const statusEl = document.getElementById(tipo === 'calidad' ? 'status-calidad' : 'status-tmo');
     const btn = document.getElementById(tipo === 'calidad' ? 'btn-save-calidad' : 'btn-save-tmo');
@@ -1254,20 +1301,21 @@
           badge.style.background = "#dcfce7";
           badge.style.color = "#166534";
         }
+        const extraHtml = detalleExtra ? ` · ${escapeHtml(detalleExtra)}` : '';
         if (tipo === 'calidad') {
           calidadCloudFecha = new Date().toISOString();
           calidadMesesModificados.clear();
           poblarMesesCalidad();
           const mesesConDatos = Object.keys(calidadPorMes).sort().reverse().filter(mk => (calidadPorMes[mk] || []).length > 0);
           const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${calidadPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}).`;
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}${extraHtml}).`;
         } else {
           const fechaT = formatearFechaHoraPeru(new Date().toISOString());
           const subInfo = document.getElementById('tmo-sub-info');
           if (subInfo) {
             subInfo.innerText = `Datos en la nube (${rawTMO.length.toLocaleString('es-PE')} llamadas) — Última actualización: ${fechaT}.`;
           }
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros activos para todo el equipo).`;
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros activos${extraHtml}).`;
         }
         if (btn) {
           btn.style.display = 'none';
@@ -1433,6 +1481,10 @@
     const statusEl = document.getElementById('status-calidad');
     statusEl.innerText = "Procesando archivo...";
 
+    if (cargaInicialPromise) {
+      try { await cargaInicialPromise; } catch (_) {}
+    }
+
     let res;
     try {
       res = await parseWorkbookFile(file, ['CENTRO', 'MATRICULA', 'SATISFACCION']);
@@ -1465,25 +1517,17 @@
     mesesSubidos.forEach(mk => {
       const nuevasFilas = compactarCalidad(gruposSubidos[mk], mk);
       if (!nuevasFilas.length) return;
-      const existentes = calidadPorMes[mk] || [];
-      if (mk === mesDestino || !existentes.length || nuevasFilas.length >= existentes.length) {
-        // Mes principal del archivo o actualización más completa: reemplaza ese mes sin tocar otros meses del historial
-        calidadPorMes[mk] = nuevasFilas;
-        calidadMesesModificados.add(mk);
-        resumenActualizados.push(`${formatearNombreMesKey(mk)} (${nuevasFilas.length.toLocaleString('es-PE')})`);
-      } else {
-        // Mes secundario parcial ya archivado (ej. 1 día rezagado al inicio del mes): solo agrega fechas nuevas sin borrar el archivo cerrado
-        const fechasExist = new Set(existentes.map(r => formatDDMM(r.fx_respuesta_ext)).filter(Boolean));
-        const filasNuevasFechas = nuevasFilas.filter(r => {
-          const f = formatDDMM(r.fx_respuesta_ext);
-          return f && !fechasExist.has(f);
-        });
-        if (filasNuevasFechas.length) {
-          calidadPorMes[mk] = compactarCalidad(existentes, mk).concat(filasNuevasFechas);
-          calidadMesesModificados.add(mk);
-          resumenActualizados.push(`${formatearNombreMesKey(mk)} (+${filasNuevasFechas.length} de fechas nuevas)`);
-        }
+      const existentes = compactarCalidad(calidadPorMes[mk] || [], mk);
+      const merge = combinarRegistrosPorFecha(existentes, nuevasFilas, r => formatDDMM(r.fx_respuesta_ext));
+      calidadPorMes[mk] = merge.combinados;
+      calidadMesesModificados.add(mk);
+
+      const rangoAct = formatearRangoFechas(merge.fechasNuevas) || `${nuevasFilas.length.toLocaleString('es-PE')} reg.`;
+      let parte = `${formatearNombreMesKey(mk)}: act. ${rangoAct}`;
+      if (merge.fechasConservadas.length) {
+        parte += `, cons. ${formatearRangoFechas(merge.fechasConservadas)}`;
       }
+      resumenActualizados.push(parte);
     });
 
     seleccionarMesCalidad(mesDestino);
@@ -1494,9 +1538,10 @@
       .reverse()
       .filter(mk => mk !== mesDestino && (calidadPorMes[mk] || []).length > 0)
       .map(mk => `${formatearNombreMesKey(mk)} (${calidadPorMes[mk].length.toLocaleString('es-PE')})`);
-    const txtPreservado = otrosMeses.length ? ` · Historial conservado: <b>${otrosMeses.join(', ')}</b>` : '';
-    statusEl.innerHTML = `⏳ Archivo cargado (<b>${escapeHtml(res.fileName)}</b>) → <b>${resumenActualizados.join(' + ')}</b>${txtPreservado}. Guardando automáticamente en la nube...`;
-    await guardarEnNube('calidad');
+    const txtPreservado = otrosMeses.length ? ` · Otros meses conservados: <b>${otrosMeses.join(', ')}</b>` : '';
+    const detalleMerge = resumenActualizados.join(' | ');
+    statusEl.innerHTML = `⏳ Archivo cargado (<b>${escapeHtml(res.fileName)}</b>) → <b>${escapeHtml(detalleMerge)}</b>${txtPreservado}. Guardando automáticamente en la nube...`;
+    await guardarEnNube('calidad', detalleMerge);
   }
 
   function setSortCalidad(col) {
@@ -2049,13 +2094,32 @@
     const statusEl = document.getElementById('status-tmo');
     statusEl.innerText = `Unificando ${files.length} archivo(s)...`;
 
-    let allRows = [];
+    if (cargaInicialPromise) {
+      try { await cargaInicialPromise; } catch (_) {}
+    }
+    if (!tmoCargadaDeNube) {
+      try {
+        const prevResp = await fetch(API_URL);
+        const prevData = await prevResp.json();
+        if (prevData.tmo && Array.isArray(prevData.tmo.datos) && prevData.tmo.datos.length > 0) {
+          rawTMO = prevData.tmo.datos;
+        }
+        tmoCargadaDeNube = true;
+      } catch (_) {
+        // Si no hay conexión de lectura, se combina con lo disponible en memoria
+      }
+    }
+
+    const archivosFilas = [];
     const infoList = [];
     try {
       for (const f of files) {
         const res = await parseWorkbookFile(f, ['USUARIO', 'NOMBRE', 'TIEMPO', 'SERVICIO']);
-        allRows = allRows.concat(res.rows);
-        infoList.push(`${res.fileName} (${res.rows.length.toLocaleString('es-PE')})`);
+        const compactadas = compactarTMO(res.rows);
+        if (compactadas.length) {
+          archivosFilas.push(compactadas);
+          infoList.push(`${res.fileName} (${compactadas.length.toLocaleString('es-PE')})`);
+        }
       }
     } catch (err) {
       statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error al leer archivo(s) TMO: ${escapeHtml(err.message || String(err))}</span>`;
@@ -2064,18 +2128,36 @@
     }
     e.target.value = '';
 
-    if (!allRows.length) {
+    if (!archivosFilas.length) {
       statusEl.innerHTML = `⚠️ No se encontraron filas válidas en los archivo(s) seleccionados.`;
       return;
     }
 
-    rawTMO = allRows;
+    const existentesPrevios = compactarTMO(rawTMO);
+    const fechasPreviasSet = new Set(existentesPrevios.map(r => formatDDMM(r["FECHA INICIO"])).filter(Boolean));
+    let baseTMO = existentesPrevios;
+    const fechasNuevasTotal = new Set();
+
+    archivosFilas.forEach(filasArchivo => {
+      const merge = combinarRegistrosPorFecha(baseTMO, filasArchivo, r => formatDDMM(r["FECHA INICIO"]));
+      baseTMO = merge.combinados;
+      merge.fechasNuevas.forEach(f => fechasNuevasTotal.add(f));
+    });
+
+    const fechasActualizadas = sortDDMMList(Array.from(fechasNuevasTotal));
+    const fechasConservadas = sortDDMMList(Array.from(fechasPreviasSet).filter(f => !fechasNuevasTotal.has(f)));
+    const partesDetalle = [];
+    if (fechasActualizadas.length) partesDetalle.push(`Actualizado ${formatearRangoFechas(fechasActualizadas)}`);
+    if (fechasConservadas.length) partesDetalle.push(`Conservado ${formatearRangoFechas(fechasConservadas)}`);
+    const detalleMerge = partesDetalle.join(' · ');
+
+    rawTMO = baseTMO;
     poblarFiltrosTMO();
     document.getElementById('tmo-dashboard').style.display = 'block';
-    document.getElementById('tmo-sub-info').innerText = `Guardando en la nube: ${infoList.join(' + ')} — Total: ${rawTMO.length.toLocaleString('es-PE')} registros...`;
+    document.getElementById('tmo-sub-info').innerText = `Guardando en la nube: ${infoList.join(' + ')} — Total acumulado: ${rawTMO.length.toLocaleString('es-PE')} registros...`;
     renderTMOUI();
-    statusEl.innerHTML = `⏳ ${files.length} archivo(s) procesado(s). Guardando automáticamente en la nube...`;
-    await guardarEnNube('tmo');
+    statusEl.innerHTML = `⏳ ${files.length} archivo(s) procesado(s) (${escapeHtml(detalleMerge || 'listo')}). Guardando automáticamente en la nube...`;
+    await guardarEnNube('tmo', detalleMerge);
   }
 
   function setSortTMO(col) {
