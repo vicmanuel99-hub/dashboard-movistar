@@ -107,6 +107,47 @@
       border-radius: 4px;
       font-size: 12px;
     }
+    .filter-controls select.select-mes-calidad {
+      border: 2px solid #0f4c4c;
+      background: #f0fdfa;
+      color: #0f4c4c;
+      font-weight: 700;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
+    .empty-month-box {
+      padding: 28px 20px;
+      text-align: center;
+      color: #334155;
+      background: #f8fafc;
+    }
+    .empty-month-box h3 {
+      margin: 0 0 8px 0;
+      color: #0f4c4c;
+      font-size: 16px;
+    }
+    .empty-month-box p {
+      margin: 0 0 14px 0;
+      font-size: 13px;
+      color: #475569;
+    }
+    .empty-month-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn-mes-shortcut {
+      background: #0f4c4c;
+      color: #ffffff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn-mes-shortcut:hover { background: #166666; }
     .btn-export {
       background: #107c41;
       color: #fff;
@@ -515,6 +556,7 @@
         <input type="file" accept=".xlsx,.xls,.csv" onchange="handleCalidadUpload(event)">
       </div>
       <div class="filter-controls">
+        <select id="filter-mes-calidad" class="select-mes-calidad" onchange="onMesCalidadChange()" title="Seleccionar mes del historial de Calidad"></select>
         <input type="text" id="search-calidad" placeholder="🔍 Filtrar operador o matrícula..." oninput="renderCalidadUI()">
         <select id="filter-centro-calidad" onchange="renderCalidadUI()">
           <option value="LIMA">Centro: LIMA</option>
@@ -527,7 +569,7 @@
         </select>
         <input type="password" id="clave-calidad" placeholder="🔑 Clave admin" style="width:115px;">
         <button id="btn-save-calidad" class="btn-cloud" onclick="guardarEnNube('calidad')" disabled>☁️ Guardar en la Nube</button>
-        <button class="btn-export" onclick="exportTableCSV('tbl-calidad-main', 'Matriz_Calidad_LIMA.csv')">Exportar CSV</button>
+        <button class="btn-export" onclick="exportarMatrizCalidadCSV()">Exportar CSV</button>
       </div>
       <div id="status-calidad" class="status-line">Cargando datos guardados en la nube...</div>
     </div>
@@ -543,7 +585,7 @@
         <div class="sub-card" style="margin-top:0;">
           <div class="sub-card-head">
             <strong style="color:#0f4c4c; font-size:13px;">COMPARATIVA POR CENTROS</strong>
-            <button class="btn-export" onclick="exportTableCSV('tbl-calidad-centros', 'Comparativa_Centros.csv')">CSV</button>
+            <button class="btn-export" onclick="exportarCentrosCalidadCSV()">CSV</button>
           </div>
           <div class="table-container" style="max-height:320px;" id="container-calidad-centros"></div>
         </div>
@@ -707,7 +749,7 @@
   // URL DE TU GOOGLE APPS SCRIPT
   const API_URL = "https://script.google.com/macros/s/AKfycbwS8Wl4NavuItAyrC5OCi1ij2udkxHpJn0E5N8tQHwFy3uUFWaUeoeYMt9HjBeydwKO/exec";
 
-  // PLANTILLA COMPLETA DE 36 OPERADORES (MATRÍCULA -> NOMBRE)
+  // PLANTILLA COMPLETA DE 37 OPERADORES (MATRÍCULA -> NOMBRE)
   const DB_OPERADORES = {
     "T756315": "AREVALO ACUÑA, HILDELBRANDO",
     "T756311": "MIRANDA LOPEZ, JENNY",
@@ -744,8 +786,11 @@
     "T761102": "MEJIA GAVILAN, STEVEN",
     "T758694": "ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO",
     "T764610": "VILLANUEVA CCOYLLO, FLOR DE MARÍA",
-    "T764611": "DELGADO CASTILLO, ANTONY NICOL"
+    "T764611": "DELGADO CASTILLO, ANTONY NICOL",
+    "T764612": "PAJUELO TORRES, VICTOR ANDY"
   };
+
+  const NOMBRES_MES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   function resolverCentroCalidad(rawCentro) {
     const c = String(rawCentro || '').trim().toUpperCase();
@@ -763,11 +808,175 @@
   }
 
   let rawCalidad = [];
+  let calidadPorMes = {};
+  let calidadMesActual = getMesKeyHoy();
+  let calidadCloudFecha = '';
+  let calidadCargadaDeNube = false;
+  let calidadMesesModificados = new Set();
+
   let rawTMO = [];
   let sortCalidad = { col: 'prom', dir: 'asc' };
   let sortTMO = { col: 'tmo', dir: 'desc' };
   let calidadComentariosAll = [];
   let filtroOperadorComentarios = '';
+
+  function getMesKeyHoy() {
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function formatearNombreMesKey(mesKey) {
+    if (!mesKey || !/^\d{4}-\d{2}$/.test(mesKey)) return mesKey || 'Mes actual';
+    const [yr, mm] = mesKey.split('-').map(Number);
+    return `${NOMBRES_MES[mm] || String(mm).padStart(2, '0')} ${yr}`;
+  }
+
+  function extraerAnioMesDeValor(v, refDate) {
+    if (!v) return null;
+    if (v instanceof Date && !isNaN(v)) {
+      return { year: v.getUTCFullYear(), month: v.getUTCMonth() + 1 };
+    }
+    const s = String(v).trim();
+    let m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (m) {
+      const mm = Number(m[2]);
+      if (mm >= 1 && mm <= 12) return { year: Number(m[1]), month: mm };
+    }
+    m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if (m) {
+      let y = Number(m[3]);
+      if (y < 100) y += 2000;
+      const mm = Number(m[2]);
+      if (mm >= 1 && mm <= 12) return { year: y, month: mm };
+    }
+    m = s.match(/(\d{1,2})[\/\-](\d{1,2})/);
+    if (m) {
+      const mm = Number(m[2]);
+      if (mm >= 1 && mm <= 12) {
+        const ref = (refDate instanceof Date && !isNaN(refDate)) ? refDate : new Date();
+        let year = ref.getFullYear();
+        const refMes = ref.getMonth() + 1;
+        if (mm - refMes > 1) year -= 1;
+        return { year, month: mm };
+      }
+    }
+    return null;
+  }
+
+  function inferirMesCalidad(row, colFecha, refDate, fallbackMesKey) {
+    const mesExplicito = String(row.MES || row.mes || '').trim();
+    if (/^\d{4}-\d{2}$/.test(mesExplicito)) return mesExplicito;
+    const rawF = colFecha ? row[colFecha] : row.fx_respuesta_ext;
+    const ym = extraerAnioMesDeValor(rawF, refDate);
+    if (ym) return `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+    return fallbackMesKey || getMesKeyHoy();
+  }
+
+  function agruparCalidadPorMes(rows, refIsoFecha, fallbackMesKey) {
+    const grupos = {};
+    if (!Array.isArray(rows) || !rows.length) return grupos;
+    const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
+    const keys = Object.keys(rows[0] || {});
+    const colFecha = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || keys[50];
+    const colNota = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+
+    // Determinar mes predominante para filas sin fecha
+    const conteoMes = {};
+    rows.forEach(r => {
+      const rawNota = r[colNota];
+      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
+      const mk = inferirMesCalidad(r, colFecha, refDate, '');
+      if (mk && /^\d{4}-\d{2}$/.test(mk)) conteoMes[mk] = (conteoMes[mk] || 0) + 1;
+    });
+    let mesDominante = fallbackMesKey || getMesKeyHoy();
+    let maxCnt = 0;
+    Object.entries(conteoMes).forEach(([mk, cnt]) => {
+      if (cnt > maxCnt) { maxCnt = cnt; mesDominante = mk; }
+    });
+
+    rows.forEach(r => {
+      const rawNota = r[colNota];
+      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
+      if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
+      const mk = inferirMesCalidad(r, colFecha, refDate, mesDominante);
+      if (!grupos[mk]) grupos[mk] = [];
+      grupos[mk].push({ ...r, MES: mk });
+    });
+    return grupos;
+  }
+
+  function poblarMesesCalidad() {
+    const sel = document.getElementById('filter-mes-calidad');
+    if (!sel) return;
+    const mesHoy = getMesKeyHoy();
+    if (!calidadPorMes[mesHoy]) calidadPorMes[mesHoy] = [];
+
+    const mesesOrd = Object.keys(calidadPorMes).sort().reverse();
+    if (!calidadMesActual || !calidadPorMes[calidadMesActual]) {
+      calidadMesActual = mesHoy;
+    }
+
+    sel.innerHTML = mesesOrd.map(mk => {
+      const cnt = (calidadPorMes[mk] || []).length;
+      const esHoy = mk === mesHoy;
+      const sufijo = esHoy
+        ? `Actual · ${cnt.toLocaleString('es-PE')} enc.`
+        : `${cnt.toLocaleString('es-PE')} enc.`;
+      const modMark = calidadMesesModificados.has(mk) ? ' *' : '';
+      return `<option value="${mk}" ${mk === calidadMesActual ? 'selected' : ''}>📅 ${formatearNombreMesKey(mk)} (${sufijo})${modMark}</option>`;
+    }).join('');
+  }
+
+  function seleccionarMesCalidad(mesKey) {
+    if (!mesKey) return;
+    if (!calidadPorMes[mesKey]) calidadPorMes[mesKey] = [];
+    calidadMesActual = mesKey;
+    rawCalidad = calidadPorMes[mesKey] || [];
+    if (!['mat', 'nombre', 'prom', 'count'].includes(sortCalidad.col)) {
+      sortCalidad = { col: 'prom', dir: 'asc' };
+    }
+    poblarMesesCalidad();
+    poblarCentrosCalidad();
+    document.getElementById('calidad-dashboard').style.display = 'block';
+    renderCalidadUI();
+    actualizarStatusCalidadMes();
+  }
+
+  function onMesCalidadChange() {
+    const sel = document.getElementById('filter-mes-calidad');
+    if (!sel) return;
+    seleccionarMesCalidad(sel.value);
+  }
+
+  function actualizarStatusCalidadMes() {
+    const st = document.getElementById('status-calidad');
+    if (!st) return;
+    const labelMes = formatearNombreMesKey(calidadMesActual);
+    const cntActual = (calidadPorMes[calidadMesActual] || []).length;
+    const mesesConDatos = Object.keys(calidadPorMes).sort().reverse().filter(mk => (calidadPorMes[mk] || []).length > 0);
+    const resumenHist = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)} (${calidadPorMes[mk].length.toLocaleString('es-PE')})`).join(' · ');
+
+    if (calidadMesesModificados.has(calidadMesActual)) {
+      st.innerHTML = `📂 Vista previa local — <b>${labelMes}</b> (${cntActual.toLocaleString('es-PE')} registros sin guardar). Historial en memoria: ${resumenHist || 'ninguno'}. Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
+    } else if (cntActual > 0) {
+      const fechaC = calidadCloudFecha ? formatearFechaHoraPeru(calidadCloudFecha) : 'Reciente';
+      st.innerHTML = `☁️ <b>${labelMes}</b>: ${cntActual.toLocaleString('es-PE')} registros. Historial: ${resumenHist}. Última actualización nube: <b>${fechaC}</b>.`;
+    } else {
+      const extraHist = resumenHist ? ` Historial archivado disponible: <b>${resumenHist}</b>.` : '';
+      st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 encuestas cargadas aún). Sube el Excel de <b>${labelMes}</b> para comenzar a guardar este mes.${extraHist}`;
+    }
+  }
+
+  function obtenerTodosRegistrosCalidad() {
+    const todos = [];
+    Object.keys(calidadPorMes).sort().forEach(mk => {
+      const rows = calidadPorMes[mk] || [];
+      if (!rows.length) return;
+      const compact = compactarCalidad(rows, mk);
+      for (let i = 0; i < compact.length; i++) todos.push(compact[i]);
+    });
+    return todos;
+  }
 
   (function mostrarFechaHoy() {
     const hoy = new Date();
@@ -790,19 +999,25 @@
 
   async function cargarDesdeNube() {
     const badge = document.getElementById('cloud-global-status');
+    poblarMesesCalidad();
     try {
       const resp = await fetch(API_URL);
       const data = await resp.json();
 
-      // Cargar Calidad si existe en la nube
+      // Cargar Calidad si existe en la nube (agrupada por historial mensual)
+      calidadCargadaDeNube = true;
+      calidadMesesModificados.clear();
       if (data.calidad && Array.isArray(data.calidad.datos) && data.calidad.datos.length > 0) {
-        rawCalidad = data.calidad.datos;
-        poblarCentrosCalidad();
-        document.getElementById('calidad-dashboard').style.display = 'block';
-        renderCalidadUI();
-        const fechaC = formatearFechaHoraPeru(data.calidad.fecha);
-        document.getElementById('status-calidad').innerHTML = `☁️ Datos cargados automáticamente (${rawCalidad.length.toLocaleString()} registros). Última actualización: <b>${fechaC}</b>.`;
+        calidadCloudFecha = data.calidad.fecha || '';
+        calidadPorMes = agruparCalidadPorMes(data.calidad.datos, calidadCloudFecha);
+        const mesHoy = getMesKeyHoy();
+        if (!calidadPorMes[mesHoy]) calidadPorMes[mesHoy] = [];
+        seleccionarMesCalidad(mesHoy);
       } else {
+        calidadPorMes = { [getMesKeyHoy()]: [] };
+        calidadMesActual = getMesKeyHoy();
+        rawCalidad = [];
+        poblarMesesCalidad();
         document.getElementById('status-calidad').innerText = "Aún no hay datos de Calidad en la nube. Sube tu primer Excel CENTRO.xlsx, pon tu clave y haz clic en Guardar.";
       }
 
@@ -826,6 +1041,7 @@
       badge.innerText = "⚠️ Modo local (sin conexión nube)";
       badge.style.background = "#fef3c7";
       badge.style.color = "#92400e";
+      poblarMesesCalidad();
       document.getElementById('status-calidad').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
       document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tus archivos Excel localmente.";
     }
@@ -849,10 +1065,29 @@
     statusEl.innerText = "Enviando registros comprimidos a Google Sheets, espera unos segundos...";
 
     try {
+      // Si la carga inicial falló, intentar recuperar meses archivados antes de publicar Calidad para no perder historial
+      if (tipo === 'calidad' && !calidadCargadaDeNube) {
+        try {
+          const prevResp = await fetch(API_URL);
+          const prevData = await prevResp.json();
+          if (prevData.calidad && Array.isArray(prevData.calidad.datos) && prevData.calidad.datos.length > 0) {
+            const prevPorMes = agruparCalidadPorMes(prevData.calidad.datos, prevData.calidad.fecha);
+            Object.entries(prevPorMes).forEach(([mk, rows]) => {
+              if (!calidadMesesModificados.has(mk) && (!calidadPorMes[mk] || !calidadPorMes[mk].length)) {
+                calidadPorMes[mk] = rows;
+              }
+            });
+          }
+          calidadCargadaDeNube = true;
+        } catch (_) {
+          // Si sigue sin poder leer, continuamos con los datos locales
+        }
+      }
+
       const payload = {
         clave: clave,
         tipo: tipo,
-        datos: tipo === 'calidad' ? compactarCalidad(rawCalidad) : compactarTMO(rawTMO)
+        datos: tipo === 'calidad' ? obtenerTodosRegistrosCalidad() : compactarTMO(rawTMO)
       };
 
       const resp = await fetch(API_URL, {
@@ -863,7 +1098,16 @@
       const res = await resp.json();
 
       if (res.ok) {
-        statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Publicado en la nube correctamente!</span> (${payload.datos.length.toLocaleString()} registros activos para todo el equipo).`;
+        if (tipo === 'calidad') {
+          calidadCloudFecha = new Date().toISOString();
+          calidadMesesModificados.clear();
+          poblarMesesCalidad();
+          const mesesConDatos = Object.keys(calidadPorMes).sort().reverse().filter(mk => (calidadPorMes[mk] || []).length > 0);
+          const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${calidadPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Publicado en la nube correctamente!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}).`;
+        } else {
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Publicado en la nube correctamente!</span> (${payload.datos.length.toLocaleString()} registros activos para todo el equipo).`;
+        }
         inputClave.value = "";
       } else {
         statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error: ${res.error || "Contraseña incorrecta"}</span>`;
@@ -878,7 +1122,7 @@
   }
 
   // Extrae solo las columnas que usa el dashboard para reducir peso un 85%
-  function compactarCalidad(rows) {
+  function compactarCalidad(rows, mesKeyOverride) {
     if (!rows.length) return [];
     const keys = Object.keys(rows[0]);
     const colCentro = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
@@ -890,6 +1134,7 @@
     const colC3 = keys.find(k => k.toLowerCase() === 'ds_comentarios') || '';
 
     return rows.map(r => ({
+      MES: mesKeyOverride || inferirMesCalidad(r, colFecha, new Date(), calidadMesActual),
       CENTRO: r[colCentro],
       MATRICULA: r[colMat],
       SATISFACCION: r[colNota],
@@ -974,7 +1219,14 @@
   // LÓGICA CALIDAD
   // =====================================================================
   function poblarCentrosCalidad() {
-    if (!rawCalidad.length) return;
+    const sel = document.getElementById('filter-centro-calidad');
+    if (!sel) return;
+    const prevVal = sel.value || 'LIMA';
+
+    if (!rawCalidad.length) {
+      sel.innerHTML = `<option value="LIMA" selected>Centro: LIMA</option><option value="TODOS">Todos los centros</option>`;
+      return;
+    }
     const keys = Object.keys(rawCalidad[0] || {});
     const colC = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
     const colN = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
@@ -985,11 +1237,13 @@
       if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
       centros.add(resolverCentroCalidad(r[colC]));
     });
-    const sel = document.getElementById('filter-centro-calidad');
     sel.innerHTML = `<option value="TODOS">Todos los centros</option>`;
-    Array.from(centros).sort().forEach(c => {
-      sel.innerHTML += `<option value="${c}" ${c === 'LIMA' ? 'selected' : ''}>Centro: ${c}</option>`;
+    const listaCentros = Array.from(centros).sort();
+    const targetVal = (prevVal === 'TODOS' || centros.has(prevVal)) ? prevVal : (centros.has('LIMA') ? 'LIMA' : 'TODOS');
+    listaCentros.forEach(c => {
+      sel.innerHTML += `<option value="${c}" ${c === targetVal ? 'selected' : ''}>Centro: ${c}</option>`;
     });
+    sel.value = targetVal;
   }
 
   function seleccionarCentroCalidad(centro) {
@@ -1006,13 +1260,60 @@
     if (!file) return;
     document.getElementById('status-calidad').innerText = "Procesando archivo...";
     const res = await parseWorkbookFile(file, ['CENTRO', 'MATRICULA', 'SATISFACCION']);
-    rawCalidad = res.rows;
+    const gruposSubidos = agruparCalidadPorMes(res.rows, new Date().toISOString(), calidadMesActual || getMesKeyHoy());
+    const mesesSubidos = Object.keys(gruposSubidos).sort();
 
-    poblarCentrosCalidad();
-    document.getElementById('calidad-dashboard').style.display = 'block';
+    if (!mesesSubidos.length) {
+      document.getElementById('status-calidad').innerHTML = `⚠️ No se encontraron filas válidas con calificación en <b>${escapeHtml(res.fileName)}</b>.`;
+      return;
+    }
+
+    // Identificar el mes predominante del archivo subido
+    let mesDestino = mesesSubidos[mesesSubidos.length - 1];
+    let maxFilas = -1;
+    mesesSubidos.forEach(mk => {
+      if (gruposSubidos[mk].length > maxFilas) {
+        maxFilas = gruposSubidos[mk].length;
+        mesDestino = mk;
+      }
+    });
+
+    const resumenActualizados = [];
+    mesesSubidos.forEach(mk => {
+      const nuevasFilas = compactarCalidad(gruposSubidos[mk], mk);
+      if (!nuevasFilas.length) return;
+      const existentes = calidadPorMes[mk] || [];
+      if (mk === mesDestino || !existentes.length || nuevasFilas.length >= existentes.length) {
+        // Mes principal del archivo o actualización más completa: reemplaza ese mes sin tocar otros meses del historial
+        calidadPorMes[mk] = nuevasFilas;
+        calidadMesesModificados.add(mk);
+        resumenActualizados.push(`${formatearNombreMesKey(mk)} (${nuevasFilas.length.toLocaleString('es-PE')})`);
+      } else {
+        // Mes secundario parcial ya archivado (ej. 1 día rezagado al inicio del mes): solo agrega fechas nuevas sin borrar el archivo cerrado
+        const fechasExist = new Set(existentes.map(r => formatDDMM(r.fx_respuesta_ext)).filter(Boolean));
+        const filasNuevasFechas = nuevasFilas.filter(r => {
+          const f = formatDDMM(r.fx_respuesta_ext);
+          return f && !fechasExist.has(f);
+        });
+        if (filasNuevasFechas.length) {
+          calidadPorMes[mk] = compactarCalidad(existentes, mk).concat(filasNuevasFechas);
+          calidadMesesModificados.add(mk);
+          resumenActualizados.push(`${formatearNombreMesKey(mk)} (+${filasNuevasFechas.length} de fechas nuevas)`);
+        }
+      }
+    });
+
     document.getElementById('btn-save-calidad').disabled = false;
-    renderCalidadUI();
-    document.getElementById('status-calidad').innerHTML = `📂 Vista previa local: <b>${res.fileName}</b> (${res.rows.length.toLocaleString()} registros). Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
+    seleccionarMesCalidad(mesDestino);
+    e.target.value = '';
+
+    const otrosMeses = Object.keys(calidadPorMes)
+      .sort()
+      .reverse()
+      .filter(mk => mk !== mesDestino && (calidadPorMes[mk] || []).length > 0)
+      .map(mk => `${formatearNombreMesKey(mk)} (${calidadPorMes[mk].length.toLocaleString('es-PE')})`);
+    const txtPreservado = otrosMeses.length ? ` · Historial conservado: <b>${otrosMeses.join(', ')}</b>` : '';
+    document.getElementById('status-calidad').innerHTML = `📂 Vista previa local (<b>${escapeHtml(res.fileName)}</b>) → <b>${resumenActualizados.join(' + ')}</b>${txtPreservado}. Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
   }
 
   function setSortCalidad(col) {
@@ -1022,13 +1323,31 @@
   }
 
   function renderCalidadUI() {
-    if (!rawCalidad.length) return;
     const centroSel = document.getElementById('filter-centro-calidad').value;
     const search = document.getElementById('search-calidad').value.trim().toUpperCase();
     const estadoSel = document.getElementById('filter-estado-calidad').value;
+    const labelMes = formatearNombreMesKey(calidadMesActual);
 
     document.getElementById('banner-calidad-titulo').innerText =
-      `TABLA DINÁMICA MATRICIAL ${centroSel}: OPERADOR (MATRÍCULA) × FECHA DE RESPUESTA (fx_respuesta_ext)`;
+      `TABLA DINÁMICA MATRICIAL ${centroSel} — ${labelMes.toUpperCase()}: OPERADOR (MATRÍCULA) × FECHA DE RESPUESTA (fx_respuesta_ext)`;
+
+    if (!rawCalidad.length) {
+      const mesesArchivados = Object.keys(calidadPorMes).sort().reverse().filter(mk => mk !== calidadMesActual && (calidadPorMes[mk] || []).length > 0);
+      const btnsHtml = mesesArchivados.map(mk =>
+        `<button type="button" class="btn-mes-shortcut" onclick="seleccionarMesCalidad('${mk}')">📊 Ver ${escapeHtml(formatearNombreMesKey(mk))} (${calidadPorMes[mk].length.toLocaleString('es-PE')} encuestas)</button>`
+      ).join('');
+      document.getElementById('container-calidad-matriz').innerHTML = `
+        <div class="empty-month-box">
+          <h3>📅 ${escapeHtml(labelMes)} — Sin encuestas cargadas todavía</h3>
+          <p>Sube el archivo Excel de <b>${escapeHtml(labelMes)}</b> en la barra superior y haz clic en <b>☁️ Guardar en la Nube</b>. El historial de meses anteriores se conserva automáticamente.</p>
+          ${btnsHtml ? `<div class="empty-month-actions">${btnsHtml}</div>` : ''}
+        </div>`;
+      document.getElementById('container-calidad-centros').innerHTML =
+        `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Encuestas</th><th style="top:0;">Promedio</th></tr></thead><tbody><tr><td colspan="3" style="padding:16px; color:#64748b;">Sin encuestas en ${escapeHtml(labelMes)}</td></tr></tbody></table>`;
+      calidadComentariosAll = [];
+      renderComentariosCalidad();
+      return;
+    }
 
     const keys = Object.keys(rawCalidad[0]);
     const colCentro = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
@@ -1137,6 +1456,7 @@
       const dir = sortCalidad.dir === 'asc' ? 1 : -1;
       if (sortCalidad.col === 'mat') return a.mat.localeCompare(b.mat) * dir;
       if (sortCalidad.col === 'nombre') return a.nombre.localeCompare(b.nombre) * dir;
+      if (sortCalidad.col === 'count') return (a.count - b.count) * dir;
       if (sortCalidad.col === 'prom') {
         const va = a.prom === null ? 999 : a.prom;
         const vb = b.prom === null ? 999 : b.prom;
@@ -1156,7 +1476,7 @@
       const td = totDia[f];
       html += `<td>${td.count > 0 ? (td.sum / td.count).toFixed(2).replace('.', ',') : '-'}</td>`;
     });
-    html += `<td class="total-final-box">${promGlobalStr}</td></tr>`;
+    html += `<td class="total-final-box">${promGlobalStr}</td><td class="total-final-box" title="Total de encuestas">${cntGral.toLocaleString('es-PE')}</td></tr>`;
 
     html += `<tr class="header-cols">
       <th class="sticky-c1" onclick="setSortCalidad('mat')">MATRICULA <span class="sort-icon">▼</span></th>
@@ -1164,7 +1484,7 @@
     fechasOrd.forEach(f => {
       html += `<th onclick="setSortCalidad('${f}')">${f} <span class="sort-icon">▼</span></th>`;
     });
-    html += `<th onclick="setSortCalidad('prom')">Prom. Sat. <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
+    html += `<th onclick="setSortCalidad('prom')">Prom. Sat. <span class="sort-icon">⇅</span></th><th onclick="setSortCalidad('count')">Encuestas <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
 
     listaOps.forEach(o => {
       let clsProm = '';
@@ -1186,7 +1506,7 @@
           html += `<td>-</td>`;
         }
       });
-      html += `<td class="${clsProm}">${txtProm}</td></tr>`;
+      html += `<td class="${clsProm}">${txtProm}</td><td style="font-weight:700; background:#f8fafc; color:${o.count > 0 ? '#0f172a' : '#94a3b8'};">${o.count}</td></tr>`;
     });
     html += `</tbody></table>`;
     document.getElementById('container-calidad-matriz').innerHTML = html;
@@ -1336,12 +1656,24 @@
     container.innerHTML = htmlB;
   }
 
+  function exportarMatrizCalidadCSV() {
+    const centro = (document.getElementById('filter-centro-calidad') || { value: 'LIMA' }).value || 'LIMA';
+    const sufMes = calidadMesActual ? `_${calidadMesActual}` : '';
+    exportTableCSV('tbl-calidad-main', `Matriz_Calidad_${centro}${sufMes}.csv`);
+  }
+
+  function exportarCentrosCalidadCSV() {
+    const sufMes = calidadMesActual ? `_${calidadMesActual}` : '';
+    exportTableCSV('tbl-calidad-centros', `Comparativa_Centros${sufMes}.csv`);
+  }
+
   function exportarComentariosCalidadCSV() {
+    const sufMes = calidadMesActual ? `_${calidadMesActual}` : '';
     if (filtroOperadorComentarios) {
       const safeName = normalizarTexto(filtroOperadorComentarios).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 35) || 'Operador';
-      exportTableCSV('tbl-calidad-bajas', `Comentarios_${safeName}.csv`);
+      exportTableCSV('tbl-calidad-bajas', `Comentarios_${safeName}${sufMes}.csv`);
     } else {
-      exportTableCSV('tbl-calidad-bajas', 'Notas_Bajas.csv');
+      exportTableCSV('tbl-calidad-bajas', `Notas_Bajas${sufMes}.csv`);
     }
   }
 
@@ -1423,8 +1755,6 @@
   function formatSegHM(totalSeg) {
     return formatHorasMin(Math.round((totalSeg || 0) / 60));
   }
-
-  const NOMBRES_MES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   function getWeekKeyFromDDMM(ddmm) {
     const [d, m] = ddmm.split('/').map(Number);
@@ -1883,7 +2213,10 @@
     if (v instanceof Date && !isNaN(v)) {
       return `${String(v.getUTCDate()).padStart(2, '0')}/${String(v.getUTCMonth() + 1).padStart(2, '0')}`;
     }
-    const m = String(v).trim().match(/(\d{1,2})[\/\-](\d{1,2})/);
+    const s = String(v).trim();
+    const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}`;
+    const m = s.match(/(\d{1,2})[\/\-](\d{1,2})/);
     return m ? `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}` : '';
   }
 
