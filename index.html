@@ -567,8 +567,7 @@
           <option value="CON_ENCUESTA">Solo con encuestas</option>
           <option value="BAJAS">Solo promedio &lt; 4,50</option>
         </select>
-        <input type="password" id="clave-calidad" placeholder="🔑 Clave admin" style="width:115px;">
-        <button id="btn-save-calidad" class="btn-cloud" onclick="guardarEnNube('calidad')" disabled>☁️ Guardar en la Nube</button>
+        <button id="btn-save-calidad" class="btn-cloud" onclick="guardarEnNube('calidad')" style="display:none;">🔄 Reintentar guardado</button>
         <button class="btn-export" onclick="exportarMatrizCalidadCSV()">Exportar CSV</button>
       </div>
       <div id="status-calidad" class="status-line">Cargando datos guardados en la nube...</div>
@@ -632,8 +631,7 @@
         <select id="filter-origen-tmo" onchange="renderTMOUI()">
           <option value="TODOS">Origen: Todos</option>
         </select>
-        <input type="password" id="clave-tmo" placeholder="🔑 Clave admin" style="width:115px;">
-        <button id="btn-save-tmo" class="btn-cloud" onclick="guardarEnNube('tmo')" disabled>☁️ Guardar en la Nube</button>
+        <button id="btn-save-tmo" class="btn-cloud" onclick="guardarEnNube('tmo')" style="display:none;">🔄 Reintentar guardado</button>
         <button class="btn-export" onclick="exportTableCSV('tbl-tmo-main', 'Revision_TMO_Operador.csv')">Exportar CSV</button>
       </div>
       <div id="status-tmo" class="status-line">Cargando datos guardados en la nube...</div>
@@ -957,13 +955,13 @@
     const resumenHist = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)} (${calidadPorMes[mk].length.toLocaleString('es-PE')})`).join(' · ');
 
     if (calidadMesesModificados.has(calidadMesActual)) {
-      st.innerHTML = `📂 Vista previa local — <b>${labelMes}</b> (${cntActual.toLocaleString('es-PE')} registros sin guardar). Historial en memoria: ${resumenHist || 'ninguno'}. Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
+      st.innerHTML = `⏳ <b>${labelMes}</b> (${cntActual.toLocaleString('es-PE')} registros pendientes de guardar en la nube). Historial en memoria: ${resumenHist || 'ninguno'}.`;
     } else if (cntActual > 0) {
       const fechaC = calidadCloudFecha ? formatearFechaHoraPeru(calidadCloudFecha) : 'Reciente';
       st.innerHTML = `☁️ <b>${labelMes}</b>: ${cntActual.toLocaleString('es-PE')} registros. Historial: ${resumenHist}. Última actualización nube: <b>${fechaC}</b>.`;
     } else {
       const extraHist = resumenHist ? ` Historial archivado disponible: <b>${resumenHist}</b>.` : '';
-      st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 encuestas cargadas aún). Sube el Excel de <b>${labelMes}</b> para comenzar a guardar este mes.${extraHist}`;
+      st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 encuestas cargadas aún). Sube el Excel de <b>${labelMes}</b> para guardarlo automáticamente en la nube.${extraHist}`;
     }
   }
 
@@ -1018,7 +1016,7 @@
         calidadMesActual = getMesKeyHoy();
         rawCalidad = [];
         poblarMesesCalidad();
-        document.getElementById('status-calidad').innerText = "Aún no hay datos de Calidad en la nube. Sube tu primer Excel CENTRO.xlsx, pon tu clave y haz clic en Guardar.";
+        document.getElementById('status-calidad').innerText = "Aún no hay datos de Calidad en la nube. Sube tu primer Excel CENTRO.xlsx y se guardará automáticamente.";
       }
 
       // Cargar TMO si existe en la nube
@@ -1031,7 +1029,7 @@
         document.getElementById('status-tmo').innerHTML = `☁️ Datos cargados automáticamente (${rawTMO.length.toLocaleString()} llamadas). Última actualización: <b>${fechaT}</b>.`;
         renderTMOUI();
       } else {
-        document.getElementById('status-tmo').innerText = "Aún no hay datos de TMO en la nube. Sube tus archivos Llamadas CAT, pon tu clave y haz clic en Guardar.";
+        document.getElementById('status-tmo').innerText = "Aún no hay datos de TMO en la nube. Sube tus archivos Llamadas CAT y se guardarán automáticamente.";
       }
 
       badge.innerText = "☁️ Conectado a Google Sheets";
@@ -1047,22 +1045,20 @@
     }
   }
 
+  let guardandoEnNube = { calidad: false, tmo: false };
+
   async function guardarEnNube(tipo) {
-    const inputClave = document.getElementById(tipo === 'calidad' ? 'clave-calidad' : 'clave-tmo');
+    if (guardandoEnNube[tipo]) return;
     const statusEl = document.getElementById(tipo === 'calidad' ? 'status-calidad' : 'status-tmo');
     const btn = document.getElementById(tipo === 'calidad' ? 'btn-save-calidad' : 'btn-save-tmo');
+    const badge = document.getElementById('cloud-global-status');
 
-    const clave = inputClave ? inputClave.value.trim() : "";
-    if (!clave) {
-      statusEl.innerHTML = `<span style="color:#b91c1c; font-weight:700;">⚠️ Escribe primero la contraseña de administrador en la casilla 🔑 Clave admin.</span>`;
-      if (inputClave) inputClave.focus();
-      return;
+    guardandoEnNube[tipo] = true;
+    if (btn) {
+      btn.style.display = 'none';
+      btn.disabled = true;
     }
-
-    const textoOriginal = btn.innerText;
-    btn.disabled = true;
-    btn.innerText = "⏳ Subiendo...";
-    statusEl.innerText = "Enviando registros comprimidos a Google Sheets, espera unos segundos...";
+    statusEl.innerHTML = "⏳ Guardando automáticamente en Google Sheets, espera unos segundos...";
 
     try {
       // Si la carga inicial falló, intentar recuperar meses archivados antes de publicar Calidad para no perder historial
@@ -1085,7 +1081,7 @@
       }
 
       const payload = {
-        clave: clave,
+        clave: "",
         tipo: tipo,
         datos: tipo === 'calidad' ? obtenerTodosRegistrosCalidad() : compactarTMO(rawTMO)
       };
@@ -1098,26 +1094,47 @@
       const res = await resp.json();
 
       if (res.ok) {
+        if (badge) {
+          badge.innerText = "☁️ Conectado a Google Sheets";
+          badge.style.background = "#dcfce7";
+          badge.style.color = "#166534";
+        }
         if (tipo === 'calidad') {
           calidadCloudFecha = new Date().toISOString();
           calidadMesesModificados.clear();
           poblarMesesCalidad();
           const mesesConDatos = Object.keys(calidadPorMes).sort().reverse().filter(mk => (calidadPorMes[mk] || []).length > 0);
           const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${calidadPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Publicado en la nube correctamente!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}).`;
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}).`;
         } else {
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Publicado en la nube correctamente!</span> (${payload.datos.length.toLocaleString()} registros activos para todo el equipo).`;
+          const fechaT = formatearFechaHoraPeru(new Date().toISOString());
+          const subInfo = document.getElementById('tmo-sub-info');
+          if (subInfo) {
+            subInfo.innerText = `Datos en la nube (${rawTMO.length.toLocaleString('es-PE')} llamadas) — Última actualización: ${fechaT}.`;
+          }
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros activos para todo el equipo).`;
         }
-        inputClave.value = "";
+        if (btn) {
+          btn.style.display = 'none';
+          btn.disabled = true;
+        }
       } else {
-        statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error: ${res.error || "Contraseña incorrecta"}</span>`;
-        btn.disabled = false;
+        statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error al guardar en la nube: ${escapeHtml(res.error || "Respuesta inválida del servidor")}</span>`;
+        if (btn) {
+          btn.style.display = 'inline-block';
+          btn.disabled = false;
+          btn.innerText = "🔄 Reintentar guardado";
+        }
       }
     } catch (err) {
-      statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error de red al conectar con Apps Script: ${err.message}</span>`;
-      btn.disabled = false;
+      statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error de red al conectar con Apps Script: ${escapeHtml(err.message)}</span>`;
+      if (btn) {
+        btn.style.display = 'inline-block';
+        btn.disabled = false;
+        btn.innerText = "🔄 Reintentar guardado";
+      }
     } finally {
-      btn.innerText = textoOriginal;
+      guardandoEnNube[tipo] = false;
     }
   }
 
@@ -1258,13 +1275,24 @@
   async function handleCalidadUpload(e) {
     const file = e.target.files[0];
     if (!file) return;
-    document.getElementById('status-calidad').innerText = "Procesando archivo...";
-    const res = await parseWorkbookFile(file, ['CENTRO', 'MATRICULA', 'SATISFACCION']);
+    const statusEl = document.getElementById('status-calidad');
+    statusEl.innerText = "Procesando archivo...";
+
+    let res;
+    try {
+      res = await parseWorkbookFile(file, ['CENTRO', 'MATRICULA', 'SATISFACCION']);
+    } catch (err) {
+      statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error al leer el archivo: ${escapeHtml(err.message || String(err))}</span>`;
+      e.target.value = '';
+      return;
+    }
+
     const gruposSubidos = agruparCalidadPorMes(res.rows, new Date().toISOString(), calidadMesActual || getMesKeyHoy());
     const mesesSubidos = Object.keys(gruposSubidos).sort();
 
     if (!mesesSubidos.length) {
-      document.getElementById('status-calidad').innerHTML = `⚠️ No se encontraron filas válidas con calificación en <b>${escapeHtml(res.fileName)}</b>.`;
+      statusEl.innerHTML = `⚠️ No se encontraron filas válidas con calificación en <b>${escapeHtml(res.fileName)}</b>.`;
+      e.target.value = '';
       return;
     }
 
@@ -1303,7 +1331,6 @@
       }
     });
 
-    document.getElementById('btn-save-calidad').disabled = false;
     seleccionarMesCalidad(mesDestino);
     e.target.value = '';
 
@@ -1313,7 +1340,8 @@
       .filter(mk => mk !== mesDestino && (calidadPorMes[mk] || []).length > 0)
       .map(mk => `${formatearNombreMesKey(mk)} (${calidadPorMes[mk].length.toLocaleString('es-PE')})`);
     const txtPreservado = otrosMeses.length ? ` · Historial conservado: <b>${otrosMeses.join(', ')}</b>` : '';
-    document.getElementById('status-calidad').innerHTML = `📂 Vista previa local (<b>${escapeHtml(res.fileName)}</b>) → <b>${resumenActualizados.join(' + ')}</b>${txtPreservado}. Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
+    statusEl.innerHTML = `⏳ Archivo cargado (<b>${escapeHtml(res.fileName)}</b>) → <b>${resumenActualizados.join(' + ')}</b>${txtPreservado}. Guardando automáticamente en la nube...`;
+    await guardarEnNube('calidad');
   }
 
   function setSortCalidad(col) {
@@ -1339,7 +1367,7 @@
       document.getElementById('container-calidad-matriz').innerHTML = `
         <div class="empty-month-box">
           <h3>📅 ${escapeHtml(labelMes)} — Sin encuestas cargadas todavía</h3>
-          <p>Sube el archivo Excel de <b>${escapeHtml(labelMes)}</b> en la barra superior y haz clic en <b>☁️ Guardar en la Nube</b>. El historial de meses anteriores se conserva automáticamente.</p>
+          <p>Sube el archivo Excel de <b>${escapeHtml(labelMes)}</b> en la barra superior y se guardará automáticamente en la nube. El historial de meses anteriores se conserva automáticamente.</p>
           ${btnsHtml ? `<div class="empty-month-actions">${btnsHtml}</div>` : ''}
         </div>`;
       document.getElementById('container-calidad-centros').innerHTML =
@@ -1863,23 +1891,36 @@
   async function handleTMOUpload(e) {
     const files = Array.from(e.target.files);
     if (!files.length) return;
-    document.getElementById('status-tmo').innerText = `Unificando ${files.length} archivo(s)...`;
+    const statusEl = document.getElementById('status-tmo');
+    statusEl.innerText = `Unificando ${files.length} archivo(s)...`;
 
     let allRows = [];
     const infoList = [];
-    for (const f of files) {
-      const res = await parseWorkbookFile(f, ['USUARIO', 'NOMBRE', 'TIEMPO', 'SERVICIO']);
-      allRows = allRows.concat(res.rows);
-      infoList.push(`${res.fileName} (${res.rows.length.toLocaleString()})`);
+    try {
+      for (const f of files) {
+        const res = await parseWorkbookFile(f, ['USUARIO', 'NOMBRE', 'TIEMPO', 'SERVICIO']);
+        allRows = allRows.concat(res.rows);
+        infoList.push(`${res.fileName} (${res.rows.length.toLocaleString('es-PE')})`);
+      }
+    } catch (err) {
+      statusEl.innerHTML = `❌ <span style="color:#b91c1c; font-weight:700;">Error al leer archivo(s) TMO: ${escapeHtml(err.message || String(err))}</span>`;
+      e.target.value = '';
+      return;
     }
-    rawTMO = allRows;
+    e.target.value = '';
 
+    if (!allRows.length) {
+      statusEl.innerHTML = `⚠️ No se encontraron filas válidas en los archivo(s) seleccionados.`;
+      return;
+    }
+
+    rawTMO = allRows;
     poblarFiltrosTMO();
     document.getElementById('tmo-dashboard').style.display = 'block';
-    document.getElementById('btn-save-tmo').disabled = false;
-    document.getElementById('tmo-sub-info').innerText = `Vista previa local: ${infoList.join(' + ')} — Total: ${rawTMO.length.toLocaleString()} registros.`;
-    document.getElementById('status-tmo').innerHTML = `📂 ${files.length} archivo(s) cargado(s) localmente. Escribe tu clave y haz clic en <b>☁️ Guardar en la Nube</b>.`;
+    document.getElementById('tmo-sub-info').innerText = `Guardando en la nube: ${infoList.join(' + ')} — Total: ${rawTMO.length.toLocaleString('es-PE')} registros...`;
     renderTMOUI();
+    statusEl.innerHTML = `⏳ ${files.length} archivo(s) procesado(s). Guardando automáticamente en la nube...`;
+    await guardarEnNube('tmo');
   }
 
   function setSortTMO(col) {
