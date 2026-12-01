@@ -531,6 +531,76 @@
       font-size: 11px;
       color: #64748b;
     }
+    .btn-upload-trigger {
+      background: #0f4c4c;
+      color: #ffffff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-upload-trigger:hover { background: #166666; }
+    .btn-upload-trigger.tmo-accent { background: #1b365d; }
+    .btn-upload-trigger.tmo-accent:hover { background: #264a7e; }
+
+    .modal-clave-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-clave-overlay.open { display: flex; }
+    .modal-clave-card {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      width: 100%;
+      max-width: 360px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+    }
+    .modal-clave-card h3 {
+      margin: 0 0 6px 0;
+      font-size: 15px;
+      color: #0f172a;
+    }
+    .modal-clave-card p {
+      margin: 0 0 12px 0;
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.4;
+    }
+    .modal-clave-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font-size: 13px;
+      outline: none;
+    }
+    .modal-clave-input:focus {
+      border-color: #0f4c4c;
+      box-shadow: 0 0 0 2px rgba(15, 76, 76, 0.15);
+    }
+    .modal-clave-error {
+      margin-top: 7px;
+      min-height: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #b91c1c;
+    }
+    .modal-clave-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
   </style>
 </head>
 <body>
@@ -553,7 +623,8 @@
     <div class="upload-strip">
       <div>
         <strong>Actualizar Calidad (Sheet1): </strong>
-        <input type="file" accept=".xlsx,.xls,.csv" onchange="handleCalidadUpload(event)">
+        <button type="button" class="btn-upload-trigger" onclick="solicitarSubidaArchivo('calidad')">🔒 Elegir archivo</button>
+        <input type="file" id="input-file-calidad" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleCalidadUpload(event)">
       </div>
       <div class="filter-controls">
         <select id="filter-mes-calidad" class="select-mes-calidad" onchange="onMesCalidadChange()" title="Seleccionar mes del historial de Calidad"></select>
@@ -616,7 +687,8 @@
     <div class="upload-strip">
       <div>
         <strong>Actualizar TMO (puedes marcar varios: sem1, sem2...): </strong>
-        <input type="file" accept=".xlsx,.xls,.csv" multiple onchange="handleTMOUpload(event)">
+        <button type="button" class="btn-upload-trigger tmo-accent" onclick="solicitarSubidaArchivo('tmo')">🔒 Elegir archivo(s)</button>
+        <input type="file" id="input-file-tmo" accept=".xlsx,.xls,.csv" multiple style="display:none;" onchange="handleTMOUpload(event)">
       </div>
       <div class="filter-controls">
         <input type="text" id="search-tmo" placeholder="🔍 Filtrar operador o usuario..." oninput="renderTMOUI()">
@@ -739,6 +811,21 @@
     </div>
   </div>
 
+  <div id="modal-clave-subida" class="modal-clave-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-clave-titulo" onclick="if(event.target===this)cerrarModalClave()">
+    <div class="modal-clave-card">
+      <h3 id="modal-clave-titulo">🔒 Clave requerida</h3>
+      <p id="modal-clave-desc">Ingresa la clave para elegir y subir archivos al dashboard.</p>
+      <form id="form-clave-subida" onsubmit="confirmarClaveSubida(event)">
+        <input type="password" id="input-clave-modal" class="modal-clave-input" placeholder="Ingresa la clave..." autocomplete="off">
+        <div id="modal-clave-error" class="modal-clave-error"></div>
+        <div class="modal-clave-actions">
+          <button type="button" class="btn-clear-op" onclick="cerrarModalClave()">Cancelar</button>
+          <button type="submit" id="btn-confirmar-clave" class="btn-upload-trigger">Continuar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <footer class="dashboard-footer">
     © <span id="footer-year"></span> Dashboard Operativo Movistar — Calidad &amp; TMO v2.0. Todos los derechos reservados.
   </footer>
@@ -746,6 +833,74 @@
 <script>
   // URL DE TU GOOGLE APPS SCRIPT
   const API_URL = "https://script.google.com/macros/s/AKfycbwS8Wl4NavuItAyrC5OCi1ij2udkxHpJn0E5N8tQHwFy3uUFWaUeoeYMt9HjBeydwKO/exec";
+
+  const CLAVE_SUBIDA_B64 = "TW92aXN0YXIyMDI2";
+  let tipoSubidaPendiente = null;
+
+  function solicitarSubidaArchivo(tipo) {
+    tipoSubidaPendiente = tipo;
+    const modal = document.getElementById('modal-clave-subida');
+    const descEl = document.getElementById('modal-clave-desc');
+    const btnOk = document.getElementById('btn-confirmar-clave');
+    const input = document.getElementById('input-clave-modal');
+    const errEl = document.getElementById('modal-clave-error');
+
+    if (descEl) {
+      descEl.textContent = tipo === 'calidad'
+        ? 'Ingresa la clave para seleccionar el archivo Excel de Calidad y guardarlo en la nube.'
+        : 'Ingresa la clave para seleccionar los archivos de TMO y guardarlos en la nube.';
+    }
+    if (btnOk) {
+      btnOk.className = tipo === 'tmo' ? 'btn-upload-trigger tmo-accent' : 'btn-upload-trigger';
+    }
+    if (input) input.value = '';
+    if (errEl) errEl.textContent = '';
+    if (modal) modal.classList.add('open');
+    if (input) input.focus();
+  }
+
+  function cerrarModalClave() {
+    const modal = document.getElementById('modal-clave-subida');
+    const input = document.getElementById('input-clave-modal');
+    const errEl = document.getElementById('modal-clave-error');
+    if (modal) modal.classList.remove('open');
+    if (input) input.value = '';
+    if (errEl) errEl.textContent = '';
+    tipoSubidaPendiente = null;
+  }
+
+  function confirmarClaveSubida(event) {
+    event.preventDefault();
+    const input = document.getElementById('input-clave-modal');
+    const errEl = document.getElementById('modal-clave-error');
+    const tipo = tipoSubidaPendiente;
+    const claveIngresada = input ? input.value.trim() : '';
+
+    if (claveIngresada !== atob(CLAVE_SUBIDA_B64)) {
+      if (errEl) errEl.textContent = 'Clave incorrecta. Intenta nuevamente.';
+      const statusId = tipo === 'tmo' ? 'status-tmo' : 'status-calidad';
+      const statusEl = document.getElementById(statusId);
+      if (statusEl) {
+        statusEl.innerHTML = '🔒 <span style="color:#b91c1c; font-weight:700;">Clave incorrecta para subir archivos.</span>';
+      }
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      return;
+    }
+
+    const fileInput = document.getElementById(tipo === 'tmo' ? 'input-file-tmo' : 'input-file-calidad');
+    cerrarModalClave();
+    if (fileInput) fileInput.click();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const modal = document.getElementById('modal-clave-subida');
+      if (modal && modal.classList.contains('open')) cerrarModalClave();
+    }
+  });
 
   // PLANTILLA COMPLETA DE 37 OPERADORES (MATRÍCULA -> NOMBRE)
   const DB_OPERADORES = {
