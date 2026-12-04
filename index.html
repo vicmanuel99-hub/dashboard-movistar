@@ -295,50 +295,60 @@
     .celda-naranja { background-color: #f4b084 !important; color: #833c0c; font-weight: 700; }
     .celda-amarilla { background-color: #ffeb9c !important; color: #9c6500; font-weight: 600; }
 
-    /* Columnas destacadas: Prom. Sat. (Calidad) y Prod. Prom. (TMO) */
+    /* Columnas destacadas (resaltado sutil): Prom. Sat., Prod. Prom., Enc. Resp. y Promedio */
     .col-highlight-cal-top {
-      background: #ccfbf1 !important;
-      color: #0f4c4c !important;
-      border-left: 2px solid #0f4c4c !important;
-      border-right: 2px solid #0f4c4c !important;
+      background: #fef9c3 !important;
+      color: #1f2937 !important;
+      border-left: 2px solid #eab308 !important;
+      border-right: 2px solid #eab308 !important;
       font-weight: 800 !important;
     }
     .col-highlight-cal-th {
-      background: #0a3636 !important;
-      color: #fde68a !important;
-      border-left: 2px solid #f59e0b !important;
-      border-right: 2px solid #f59e0b !important;
-      box-shadow: inset 0 -3px 0 #f59e0b;
+      background: #145e5e !important;
+      color: #fef9c3 !important;
+      border-left: 1.5px solid #eab308 !important;
+      border-right: 1.5px solid #eab308 !important;
     }
     .col-highlight-cal-cell {
-      border-left: 2px solid #0f4c4c !important;
-      border-right: 2px solid #0f4c4c !important;
-      font-weight: 800 !important;
-      font-size: 13px;
+      border-left: 1.5px solid #eab308 !important;
+      border-right: 1.5px solid #eab308 !important;
+      font-weight: 700 !important;
     }
     .col-highlight-cal-cell.col-highlight-empty {
-      background: #f0fdfa !important;
+      background: #fefce8 !important;
       color: #64748b;
     }
     .col-highlight-tmo-top {
-      background: #dbeafe !important;
-      color: #1b365d !important;
-      border-left: 2px solid #1b365d !important;
-      border-right: 2px solid #1b365d !important;
+      background: #fef9c3 !important;
+      color: #1f2937 !important;
+      border-left: 2px solid #eab308 !important;
+      border-right: 2px solid #eab308 !important;
       font-weight: 800 !important;
     }
     .col-highlight-tmo-th {
-      background: #0f2952 !important;
-      color: #fde68a !important;
-      border-left: 2px solid #f59e0b !important;
-      border-right: 2px solid #f59e0b !important;
-      box-shadow: inset 0 -3px 0 #f59e0b;
+      background: #24477a !important;
+      color: #fef9c3 !important;
+      border-left: 1.5px solid #eab308 !important;
+      border-right: 1.5px solid #eab308 !important;
     }
     .col-highlight-tmo-cell {
-      border-left: 2px solid #1b365d !important;
-      border-right: 2px solid #1b365d !important;
-      font-weight: 800 !important;
-      font-size: 13px;
+      border-left: 1.5px solid #eab308 !important;
+      border-right: 1.5px solid #eab308 !important;
+      font-weight: 700 !important;
+    }
+    .col-centro-hl-th {
+      background: #fef9c3 !important;
+      color: #1f2937 !important;
+      font-weight: 700 !important;
+      border-bottom: 2px solid #eab308 !important;
+    }
+    .col-centro-hl-cell {
+      background: #fefce8;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    tr.row-lima-centro td.col-centro-hl-cell {
+      background: #fef08a;
     }
 
     /* ============================================================
@@ -878,7 +888,7 @@
       <div class="table-container" id="container-calidad-matriz"></div>
 
       <!-- Tablas complementarias: Comparativa Centros y Notas Bajas (3 comentarios) -->
-      <div style="display:grid; grid-template-columns: 1fr 1.55fr; gap: 14px; margin-top:16px;">
+      <div style="display:grid; grid-template-columns: 0.85fr 1.65fr; gap: 14px; margin-top:16px;">
         <div class="sub-card" style="margin-top:0;">
           <div class="sub-card-head">
             <strong style="color:#0f4c4c; font-size:13px;">COMPARATIVA POR CENTROS</strong>
@@ -1336,8 +1346,8 @@
       || keys.find(k => k.trim().toUpperCase().includes('EMAIL') || k.trim().toUpperCase().includes('CORREO'))
       || '';
     const colFechaResp = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || (keys.length > 50 ? keys[50] : '');
-    const colFechaLlam = keys.find(k => ['fx_llamada', 'fecha_llamada', 'fecha llamada', 'fx_contacto', 'fx_gestion', 'fx_envio', 'fx_interaccion'].includes(k.trim().toLowerCase()))
-      || keys.find(k => k !== colFechaResp && /^(fx_|fecha)/i.test(k.trim()))
+    const colFechaLlam = keys.find(k => ['fx_llamada', 'fecha_llamada', 'fecha llamada', 'fx_contacto', 'fx_gestion', 'fx_envio', 'fecha_envio', 'fx_creacion', 'fx_interaccion'].includes(k.trim().toLowerCase()))
+      || keys.find(k => k !== colFechaResp && /^(fx_|fecha|f_)/i.test(k.trim()))
       || '';
     const colNota = keys.find(k => normalizarTexto(k) === 'SATISFACCION')
       || keys.find(k => k.toLowerCase() === 'nu_sat')
@@ -1396,10 +1406,9 @@
       const key = `${mk}|${fecha}|${centro}`;
 
       if (!mapa[key]) {
-        mapa[key] = { _META_CENTRO: true, MES: mk, CENTRO: centro, FECHA: fecha, LLAMADAS: 0, ENVIADAS: 0 };
+        mapa[key] = { _META_CENTRO: true, MES: mk, CENTRO: centro, FECHA: fecha, ENVIADAS: 0 };
       }
-      mapa[key].LLAMADAS += 1;
-      if (tieneEmail) mapa[key].ENVIADAS += 1;
+      mapa[key].ENVIADAS += 1;
     });
 
     Object.values(mapa).forEach(item => {
@@ -1417,16 +1426,14 @@
       const mk = String(r.MES || '').trim() || getMesKeyHoy();
       const centro = resolverCentroCalidad(r.CENTRO);
       const fecha = formatDDMM(r.FECHA) || String(r.FECHA || 'SIN FECHA').trim() || 'SIN FECHA';
-      const llamadas = Number(r.LLAMADAS) || 0;
-      const enviadas = Number(r.ENVIADAS) || 0;
-      if (!llamadas && !enviadas) return;
+      const enviadas = Number(r.ENVIADAS) || Number(r.LLAMADAS) || 0;
+      if (!enviadas) return;
       if (!grupos[mk]) grupos[mk] = [];
       grupos[mk].push({
         _META_CENTRO: true,
         MES: mk,
         CENTRO: centro,
         FECHA: fecha,
-        LLAMADAS: llamadas,
         ENVIADAS: enviadas
       });
     });
@@ -1541,14 +1548,14 @@
       const metaRows = calidadMetaCentrosPorMes[mk] || [];
       for (let i = 0; i < metaRows.length; i++) {
         const m = metaRows[i];
-        if (m && m._META_CENTRO && ((Number(m.LLAMADAS) || 0) > 0 || (Number(m.ENVIADAS) || 0) > 0)) {
+        const env = m ? (Number(m.ENVIADAS) || Number(m.LLAMADAS) || 0) : 0;
+        if (m && m._META_CENTRO && env > 0) {
           todos.push({
             _META_CENTRO: true,
             MES: mk,
             CENTRO: resolverCentroCalidad(m.CENTRO),
             FECHA: formatDDMM(m.FECHA) || String(m.FECHA || 'SIN FECHA'),
-            LLAMADAS: Number(m.LLAMADAS) || 0,
-            ENVIADAS: Number(m.ENVIADAS) || 0
+            ENVIADAS: env
           });
         }
       }
@@ -2027,7 +2034,7 @@
           ${btnsHtml ? `<div class="empty-month-actions">${btnsHtml}</div>` : ''}
         </div>`;
       document.getElementById('container-calidad-centros').innerHTML =
-        `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Llamadas</th><th style="top:0;">Enc. Enviadas</th><th class="col-highlight-cal-th" style="top:0;">⭐ Enc. Resp.</th><th class="col-highlight-cal-th" style="top:0;">⭐ Promedio</th></tr></thead><tbody><tr><td colspan="5" style="padding:16px; color:#64748b;">Sin encuestas en ${escapeHtml(labelMes)}</td></tr></tbody></table>`;
+        `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Enc. Enviadas</th><th class="col-centro-hl-th" style="top:0;">Enc. Resp.</th><th class="col-centro-hl-th" style="top:0;">Promedio</th></tr></thead><tbody><tr><td colspan="4" style="padding:16px; color:#64748b;">Sin encuestas en ${escapeHtml(labelMes)}</td></tr></tbody></table>`;
       calidadComentariosAll = [];
       renderComentariosCalidad();
       return;
@@ -2174,7 +2181,7 @@
     fechasOrd.forEach(f => {
       html += `<th onclick="setSortCalidad('${f}')">${f} <span class="sort-icon">▼</span></th>`;
     });
-    html += `<th class="col-highlight-cal-th" onclick="setSortCalidad('prom')">⭐ Prom. Sat. <span class="sort-icon">⇅</span></th><th onclick="setSortCalidad('count')">Encuestas <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
+    html += `<th class="col-highlight-cal-th" onclick="setSortCalidad('prom')">Prom. Sat. <span class="sort-icon">⇅</span></th><th onclick="setSortCalidad('count')">Encuestas <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
 
     listaOps.forEach(o => {
       let clsProm = '';
@@ -2204,42 +2211,41 @@
     const metaPorCentro = {};
     (calidadMetaCentrosPorMes[calidadMesActual] || []).forEach(m => {
       const cName = resolverCentroCalidad(m.CENTRO);
-      if (!metaPorCentro[cName]) metaPorCentro[cName] = { llamadas: 0, enviadas: 0 };
-      metaPorCentro[cName].llamadas += Number(m.LLAMADAS) || 0;
-      metaPorCentro[cName].enviadas += Number(m.ENVIADAS) || 0;
+      if (!metaPorCentro[cName]) metaPorCentro[cName] = { enviadas: 0 };
+      metaPorCentro[cName].enviadas += Number(m.ENVIADAS) || Number(m.LLAMADAS) || 0;
     });
     Object.keys(metaPorCentro).forEach(cName => {
       if (!mapCentros[cName]) mapCentros[cName] = { nombre: cName, sum: 0, count: 0, detalles: [] };
     });
 
-    let htmlC = `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Llamadas</th><th style="top:0;">Enc. Enviadas</th><th class="col-highlight-cal-th" style="top:0;">⭐ Enc. Resp.</th><th class="col-highlight-cal-th" style="top:0;">⭐ Promedio</th></tr></thead><tbody>`;
+    let htmlC = `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Enc. Enviadas</th><th class="col-centro-hl-th" style="top:0;">Enc. Resp.</th><th class="col-centro-hl-th" style="top:0;">Promedio</th></tr></thead><tbody>`;
     Object.values(mapCentros).sort((a, b) => {
       const pa = a.count > 0 ? (a.sum / a.count) : -1;
       const pb = b.count > 0 ? (b.sum / b.count) : -1;
       if (pb !== pa) return pb - pa;
-      const la = metaPorCentro[a.nombre] ? metaPorCentro[a.nombre].llamadas : 0;
-      const lb = metaPorCentro[b.nombre] ? metaPorCentro[b.nombre].llamadas : 0;
-      return lb - la;
+      const ea = metaPorCentro[a.nombre] ? metaPorCentro[a.nombre].enviadas : 0;
+      const eb = metaPorCentro[b.nombre] ? metaPorCentro[b.nombre].enviadas : 0;
+      return eb - ea;
     }).forEach(c => {
       const promVal = c.count > 0 ? (c.sum / c.count) : null;
       const p = promVal !== null ? promVal.toFixed(2).replace('.', ',') : '-';
-      const clsPromCentro = promVal !== null
-        ? (promVal >= 4.5 ? 'celda-verde' : (promVal < 4.0 ? 'celda-naranja' : 'celda-amarilla'))
-        : '';
-      const tdProm = `<td class="${clsPromCentro ? clsPromCentro + ' col-highlight-cal-cell' : 'col-highlight-cal-cell col-highlight-empty'}">${p}</td>`;
-      const tdResp = `<td class="col-highlight-cal-cell" style="background:#f0fdfa; color:#0f172a;">${c.count.toLocaleString('es-PE')}</td>`;
+      const tdResp = `<td class="col-centro-hl-cell">${c.count.toLocaleString('es-PE')}</td>`;
+      const tdProm = `<td class="col-centro-hl-cell">${p}</td>`;
       const metaC = metaPorCentro[c.nombre];
-      const txtLlam = metaC ? metaC.llamadas.toLocaleString('es-PE') : '-';
       const txtEnv = metaC ? metaC.enviadas.toLocaleString('es-PE') : '-';
+      const tipEnv = metaC
+        ? `Total de filas en el Excel para ${c.nombre}`
+        : `Vuelve a subir el Excel de este mes para calcular las encuestas enviadas`;
 
       if (c.nombre === 'SIN CENTRO') {
         const detalleHtml = (c.detalles || []).map(d => {
           const nomTxt = d.nombre && d.nombre !== d.mat ? `${escapeHtml(d.mat)} — ${escapeHtml(d.nombre)}` : escapeHtml(d.mat);
           return `<div>• ${nomTxt} <span style="color:#64748b;">(${escapeHtml(d.fecha)} · Nota: ${d.nota.toFixed(2).replace('.', ',')})</span></div>`;
         }).join('');
-        htmlC += `<tr style="background:#fee2e2; color:#991b1b; font-weight:700; cursor:pointer;" title="Haz clic para filtrar solo encuestas SIN CENTRO" onclick="seleccionarCentroCalidad('SIN CENTRO')"><td style="text-align:left; white-space:normal;">⚠️ SIN CENTRO<div style="font-size:11px; font-weight:500; color:#7f1d1d; margin-top:3px; line-height:1.35;">${detalleHtml}</div></td><td>${txtLlam}</td><td>${txtEnv}</td>${tdResp}${tdProm}</tr>`;
+        htmlC += `<tr style="background:#fee2e2; color:#991b1b; font-weight:700; cursor:pointer;" title="Haz clic para filtrar solo encuestas SIN CENTRO" onclick="seleccionarCentroCalidad('SIN CENTRO')"><td style="text-align:left; white-space:normal;">⚠️ SIN CENTRO<div style="font-size:11px; font-weight:500; color:#7f1d1d; margin-top:3px; line-height:1.35;">${detalleHtml}</div></td><td title="${escapeHtml(tipEnv)}">${txtEnv}</td>${tdResp}${tdProm}</tr>`;
       } else {
-        htmlC += `<tr style="${c.nombre === 'LIMA' ? 'background:#fef9c3; font-weight:700;' : ''} cursor:pointer;" title="Haz clic para filtrar este centro" onclick="seleccionarCentroCalidad('${escapeHtml(c.nombre)}')"><td style="text-align:left;">${escapeHtml(c.nombre)}</td><td>${txtLlam}</td><td>${txtEnv}</td>${tdResp}${tdProm}</tr>`;
+        const esLima = c.nombre === 'LIMA';
+        htmlC += `<tr class="${esLima ? 'row-lima-centro' : ''}" style="${esLima ? 'background:#fef9c3; font-weight:700;' : ''} cursor:pointer;" title="Haz clic para filtrar este centro" onclick="seleccionarCentroCalidad('${escapeHtml(c.nombre)}')"><td style="text-align:left;">${escapeHtml(c.nombre)}</td><td title="${escapeHtml(tipEnv)}">${txtEnv}</td>${tdResp}${tdProm}</tr>`;
       }
     });
     htmlC += `</tbody></table>`;
@@ -3374,7 +3380,7 @@
       <th class="sticky-c1" style="background:#1b365d; left:0; top:29px; z-index:6; text-align:left;">Operador</th>
       <th style="top:29px;">Turno / Neta</th>
       <th style="top:29px;">Días</th>
-      <th class="col-highlight-tmo-th" style="top:29px;">⭐ Prod. Prom.</th>`;
+      <th class="col-highlight-tmo-th" style="top:29px;">Prod. Prom.</th>`;
     if (esUnDia) {
       htmlD += `<th style="top:29px;">Tiempo Gest.</th><th style="top:29px;">Llamadas</th>`;
     }
