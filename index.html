@@ -115,6 +115,14 @@
       padding: 5px 10px;
       cursor: pointer;
     }
+    .filter-controls select.select-mes-tmo {
+      border: 2px solid #1b365d;
+      background: #eff6ff;
+      color: #1b365d;
+      font-weight: 700;
+      padding: 5px 10px;
+      cursor: pointer;
+    }
     .empty-month-box {
       padding: 28px 20px;
       text-align: center;
@@ -148,6 +156,8 @@
       cursor: pointer;
     }
     .btn-mes-shortcut:hover { background: #166666; }
+    .btn-mes-shortcut.tmo-accent { background: #1b365d; }
+    .btn-mes-shortcut.tmo-accent:hover { background: #264a7e; }
     .btn-export {
       background: #107c41;
       color: #fff;
@@ -844,6 +854,7 @@
         <input type="file" id="input-file-tmo" accept=".xlsx,.xls,.csv" multiple style="display:none;" onchange="handleTMOUpload(event)">
       </div>
       <div class="filter-controls">
+        <select id="filter-mes-tmo" class="select-mes-tmo" onchange="onMesTMOChange()" title="Seleccionar mes del historial de TMO"></select>
         <input type="text" id="search-tmo" placeholder="🔍 Filtrar operador o usuario..." oninput="renderTMOUI()">
         <select id="filter-turno-tmo" onchange="syncProdControls('top')">
           <option value="TODOS">Turno: Todos</option>
@@ -857,14 +868,14 @@
           <option value="TODOS">Origen: Todos</option>
         </select>
         <button id="btn-save-tmo" class="btn-cloud" onclick="guardarEnNube('tmo')" style="display:none;">🔄 Reintentar guardado</button>
-        <button class="btn-export" onclick="exportTableCSV('tbl-tmo-main', 'Revision_TMO_Operador.csv')">Exportar CSV</button>
+        <button class="btn-export" onclick="exportarTMOMainCSV()">Exportar CSV</button>
       </div>
       <div id="status-tmo" class="status-line">Cargando datos guardados en la nube...</div>
     </div>
 
     <div id="tmo-dashboard" style="display:none;">
       <div class="tmo-header-box">
-        <h2>REVISIÓN DE TMO POR OPERADOR — LLAMADAS CAT (COLUMNA AK: TIEMPO)</h2>
+        <h2 id="banner-tmo-titulo">REVISIÓN DE TMO POR OPERADOR — LLAMADAS CAT (COLUMNA AK: TIEMPO)</h2>
       </div>
       <div class="tmo-sub-box" id="tmo-sub-info">
         Conectado dinámicamente a la base de datos en la nube. Todos los indicadores, barras y gráficos se recalculan automáticamente.
@@ -1172,6 +1183,9 @@
   let calidadMesesModificados = new Set();
 
   let rawTMO = [];
+  let tmoPorMes = {};
+  let tmoMesActual = getMesKeyHoy();
+  let tmoCloudFecha = '';
   let sortCalidad = { col: 'prom', dir: 'asc' };
   let sortTMO = { col: 'tmo', dir: 'desc' };
   let filtroOrigenResumenTMO = 'TODOS';
@@ -1364,6 +1378,7 @@
   async function cargarDesdeNube() {
     const badge = document.getElementById('cloud-global-status');
     poblarMesesCalidad();
+    poblarMesesTMO();
     try {
       const resp = await fetch(API_URL);
       const data = await resp.json();
@@ -1386,16 +1401,18 @@
         document.getElementById('status-calidad').innerText = "Aún no hay datos de Calidad en la nube. Sube tu primer Excel CENTRO.xlsx y se guardará automáticamente.";
       }
 
-      // Cargar TMO si existe en la nube
+      // Cargar TMO si existe en la nube (agrupado por historial mensual)
       if (data.tmo && Array.isArray(data.tmo.datos) && data.tmo.datos.length > 0) {
-        rawTMO = data.tmo.datos;
-        poblarFiltrosTMO();
-        document.getElementById('tmo-dashboard').style.display = 'block';
-        const fechaT = formatearFechaHoraPeru(data.tmo.fecha);
-        document.getElementById('tmo-sub-info').innerText = `Datos en la nube (${rawTMO.length.toLocaleString()} llamadas) — Última actualización: ${fechaT}.`;
-        document.getElementById('status-tmo').innerHTML = `☁️ Datos cargados automáticamente (${rawTMO.length.toLocaleString()} llamadas). Última actualización: <b>${fechaT}</b>.`;
-        renderTMOUI();
+        tmoCloudFecha = data.tmo.fecha || '';
+        tmoPorMes = agruparTMOPorMes(data.tmo.datos, tmoCloudFecha);
+        const mesHoy = getMesKeyHoy();
+        if (!tmoPorMes[mesHoy]) tmoPorMes[mesHoy] = [];
+        seleccionarMesTMO(mesHoy);
       } else {
+        tmoPorMes = { [getMesKeyHoy()]: [] };
+        tmoMesActual = getMesKeyHoy();
+        rawTMO = [];
+        poblarMesesTMO();
         document.getElementById('status-tmo').innerText = "Aún no hay datos de TMO en la nube. Sube tus archivos Llamadas CAT y se guardarán automáticamente.";
       }
 
@@ -1407,6 +1424,7 @@
       badge.style.background = "#fef3c7";
       badge.style.color = "#92400e";
       poblarMesesCalidad();
+      poblarMesesTMO();
       document.getElementById('status-calidad').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
       document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tus archivos Excel localmente.";
     }
@@ -1492,7 +1510,7 @@
       const payload = {
         clave: "",
         tipo: tipo,
-        datos: tipo === 'calidad' ? obtenerTodosRegistrosCalidad() : compactarTMO(rawTMO)
+        datos: tipo === 'calidad' ? obtenerTodosRegistrosCalidad() : obtenerTodosRegistrosTMO()
       };
 
       const resp = await fetch(API_URL, {
@@ -1517,12 +1535,16 @@
           const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${calidadPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
           statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}${extraHtml}).`;
         } else {
-          const fechaT = formatearFechaHoraPeru(new Date().toISOString());
+          tmoCloudFecha = new Date().toISOString();
+          poblarMesesTMO();
+          const fechaT = formatearFechaHoraPeru(tmoCloudFecha);
+          const mesesConDatos = Object.keys(tmoPorMes).sort().reverse().filter(mk => (tmoPorMes[mk] || []).length > 0);
+          const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${tmoPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
           const subInfo = document.getElementById('tmo-sub-info');
           if (subInfo) {
-            subInfo.innerText = `Datos en la nube (${rawTMO.length.toLocaleString('es-PE')} llamadas) — Última actualización: ${fechaT}.`;
+            subInfo.innerText = `Datos en la nube (${rawTMO.length.toLocaleString('es-PE')} llamadas en vista · ${payload.datos.length.toLocaleString('es-PE')} en historial) — Última actualización: ${fechaT}.`;
           }
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros activos${extraHtml}).`;
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}${extraHtml}).`;
         }
         if (btn) {
           btn.style.display = 'none';
@@ -1576,7 +1598,7 @@
     })).filter(r => r.SATISFACCION !== "" && r.SATISFACCION !== null && r.SATISFACCION !== undefined);
   }
 
-  function compactarTMO(rows) {
+  function compactarTMO(rows, mesKeyOverride) {
     if (!rows.length) return [];
     const keys = Object.keys(rows[0]);
     const colUser = keys.find(k => k.toUpperCase() === 'USUARIO') || keys[1];
@@ -1585,8 +1607,10 @@
     const colServ = keys.find(k => k.toUpperCase() === 'SERVICIO') || keys[6];
     const colOrig = keys.find(k => k.toUpperCase() === 'ORIGEN') || keys[7];
     const colTiempo = keys.find(k => k.toUpperCase() === 'TIEMPO') || keys[36];
+    const fallbackMes = (tmoMesActual && tmoMesActual !== 'TODOS') ? tmoMesActual : getMesKeyHoy();
 
     return rows.map(r => ({
+      MES: mesKeyOverride || inferirMesTMO(r, colFecha, new Date(), fallbackMes),
       USUARIO: r[colUser],
       NOMBRE: r[colNom],
       "FECHA INICIO": formatDDMM(r[colFecha]) || r[colFecha],
@@ -2429,10 +2453,149 @@
   }
 
   // =====================================================================
-  // LÓGICA TMO + PRODUCTIVIDAD
+  // LÓGICA TMO + PRODUCTIVIDAD (CON HISTORIAL MENSUAL)
   // =====================================================================
+  function inferirMesTMO(row, colFecha, refDate, fallbackMesKey) {
+    const mesExplicito = String(row.MES || row.mes || '').trim();
+    if (/^\d{4}-\d{2}$/.test(mesExplicito)) return mesExplicito;
+    const rawF = colFecha ? row[colFecha] : row["FECHA INICIO"];
+    const ym = extraerAnioMesDeValor(rawF, refDate);
+    if (ym) return `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+    return fallbackMesKey || getMesKeyHoy();
+  }
+
+  function agruparTMOPorMes(rows, refIsoFecha, fallbackMesKey) {
+    const grupos = {};
+    if (!Array.isArray(rows) || !rows.length) return grupos;
+    const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
+    const keys = Object.keys(rows[0] || {});
+    const colFecha = keys.find(k => k.toUpperCase().includes('FECHA INICIO')) || keys[3];
+    const colTiempo = keys.find(k => k.toUpperCase() === 'TIEMPO') || keys[36];
+
+    const conteoMes = {};
+    rows.forEach(r => {
+      const seg = parseSeconds(r[colTiempo]);
+      if (isNaN(seg) || seg < 0) return;
+      const mk = inferirMesTMO(r, colFecha, refDate, '');
+      if (mk && /^\d{4}-\d{2}$/.test(mk)) conteoMes[mk] = (conteoMes[mk] || 0) + 1;
+    });
+    let mesDominante = fallbackMesKey || getMesKeyHoy();
+    let maxCnt = 0;
+    Object.entries(conteoMes).forEach(([mk, cnt]) => {
+      if (cnt > maxCnt) { maxCnt = cnt; mesDominante = mk; }
+    });
+
+    rows.forEach(r => {
+      const seg = parseSeconds(r[colTiempo]);
+      if (isNaN(seg) || seg < 0) return;
+      const mk = inferirMesTMO(r, colFecha, refDate, mesDominante);
+      if (!grupos[mk]) grupos[mk] = [];
+      grupos[mk].push({ ...r, MES: mk });
+    });
+    return grupos;
+  }
+
+  function obtenerTodosRegistrosTMO() {
+    const todos = [];
+    Object.keys(tmoPorMes).sort().forEach(mk => {
+      const rows = tmoPorMes[mk] || [];
+      if (!rows.length) return;
+      const compact = compactarTMO(rows, mk);
+      for (let i = 0; i < compact.length; i++) todos.push(compact[i]);
+    });
+    return todos;
+  }
+
+  function poblarMesesTMO() {
+    const sel = document.getElementById('filter-mes-tmo');
+    if (!sel) return;
+    const mesHoy = getMesKeyHoy();
+    if (!tmoPorMes[mesHoy]) tmoPorMes[mesHoy] = [];
+
+    const mesesOrd = Object.keys(tmoPorMes).sort().reverse();
+    if (!tmoMesActual || (tmoMesActual !== 'TODOS' && !tmoPorMes[tmoMesActual])) {
+      tmoMesActual = mesHoy;
+    }
+
+    const totalHist = Object.values(tmoPorMes).reduce((s, arr) => s + (arr ? arr.length : 0), 0);
+    const mesesConDatos = mesesOrd.filter(mk => (tmoPorMes[mk] || []).length > 0);
+
+    let optsHtml = mesesOrd.map(mk => {
+      const cnt = (tmoPorMes[mk] || []).length;
+      const esHoy = mk === mesHoy;
+      const sufijo = esHoy
+        ? `Actual · ${cnt.toLocaleString('es-PE')} llam.`
+        : `${cnt.toLocaleString('es-PE')} llam.`;
+      return `<option value="${mk}" ${mk === tmoMesActual ? 'selected' : ''}>📅 ${formatearNombreMesKey(mk)} (${sufijo})</option>`;
+    }).join('');
+
+    if (mesesConDatos.length > 1) {
+      optsHtml += `<option value="TODOS" ${tmoMesActual === 'TODOS' ? 'selected' : ''}>📅 Todos los meses (${totalHist.toLocaleString('es-PE')} llam.)</option>`;
+    }
+    sel.innerHTML = optsHtml;
+  }
+
+  function seleccionarMesTMO(mesKey) {
+    if (!mesKey) return;
+    if (mesKey !== 'TODOS' && !tmoPorMes[mesKey]) tmoPorMes[mesKey] = [];
+    tmoMesActual = mesKey;
+    rawTMO = mesKey === 'TODOS' ? obtenerTodosRegistrosTMO() : (tmoPorMes[mesKey] || []);
+
+    const prodTipo = document.getElementById('prod-periodo-tipo');
+    const prodVal = document.getElementById('prod-periodo-val');
+    if (prodTipo) prodTipo.value = 'TODO';
+    if (prodVal) { prodVal.style.display = 'none'; prodVal.innerHTML = ''; }
+
+    poblarMesesTMO();
+    poblarFiltrosTMO();
+    document.getElementById('tmo-dashboard').style.display = 'block';
+    renderTMOUI();
+    actualizarStatusTMOMes();
+  }
+
+  function onMesTMOChange() {
+    const sel = document.getElementById('filter-mes-tmo');
+    if (!sel) return;
+    seleccionarMesTMO(sel.value);
+  }
+
+  function actualizarStatusTMOMes() {
+    const st = document.getElementById('status-tmo');
+    const subInfo = document.getElementById('tmo-sub-info');
+    const labelMes = tmoMesActual === 'TODOS' ? 'Todos los meses' : formatearNombreMesKey(tmoMesActual);
+    const cntActual = rawTMO.length;
+    const mesesConDatos = Object.keys(tmoPorMes).sort().reverse().filter(mk => (tmoPorMes[mk] || []).length > 0);
+    const resumenHist = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)} (${tmoPorMes[mk].length.toLocaleString('es-PE')})`).join(' · ');
+    const fechaT = tmoCloudFecha ? formatearFechaHoraPeru(tmoCloudFecha) : 'Reciente';
+
+    if (subInfo) {
+      subInfo.innerText = cntActual > 0
+        ? `Mes activo: ${labelMes} (${cntActual.toLocaleString('es-PE')} llamadas) — Última actualización nube: ${fechaT}.`
+        : `Mes activo: ${labelMes} (0 llamadas cargadas aún) — Sube tus archivos Llamadas CAT para guardar este mes.`;
+    }
+    if (!st) return;
+    if (cntActual > 0) {
+      st.innerHTML = `☁️ <b>${labelMes}</b>: ${cntActual.toLocaleString('es-PE')} llamadas. Historial: ${resumenHist}. Última actualización nube: <b>${fechaT}</b>.`;
+    } else {
+      const extraHist = resumenHist ? ` Historial archivado disponible: <b>${resumenHist}</b>.` : '';
+      st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 llamadas cargadas aún). Sube el Excel de <b>${labelMes}</b> para guardarlo automáticamente en la nube.${extraHist}`;
+    }
+  }
+
+  function exportarTMOMainCSV() {
+    const sufMes = tmoMesActual ? `_${tmoMesActual}` : '';
+    exportTableCSV('tbl-tmo-main', `Revision_TMO_Operador${sufMes}.csv`);
+  }
+
   function poblarFiltrosTMO() {
-    if (!rawTMO.length) return;
+    const servSel = document.getElementById('filter-servicio-tmo');
+    const origSel = document.getElementById('filter-origen-tmo');
+    if (!rawTMO.length) {
+      if (servSel) servSel.innerHTML = `<option value="TODOS">Servicio: Todos</option>`;
+      if (origSel) origSel.innerHTML = `<option value="TODOS">Origen: Todos</option>`;
+      tmoMetaPeriodos = { dias: [], semanas: [], meses: [] };
+      return;
+    }
     const keys = Object.keys(rawTMO[0] || {});
     const colS = keys.find(k => k.toUpperCase() === 'SERVICIO') || keys[6];
     const colO = keys.find(k => k.toUpperCase() === 'ORIGEN') || keys[7];
@@ -2492,7 +2655,8 @@
         const prevResp = await fetch(API_URL);
         const prevData = await prevResp.json();
         if (prevData.tmo && Array.isArray(prevData.tmo.datos) && prevData.tmo.datos.length > 0) {
-          rawTMO = prevData.tmo.datos;
+          tmoCloudFecha = prevData.tmo.fecha || '';
+          tmoPorMes = agruparTMOPorMes(prevData.tmo.datos, tmoCloudFecha);
         }
         tmoCargadaDeNube = true;
       } catch (_) {
@@ -2500,15 +2664,31 @@
       }
     }
 
-    const archivosFilas = [];
+    const fallbackMes = (tmoMesActual && tmoMesActual !== 'TODOS') ? tmoMesActual : getMesKeyHoy();
+    const gruposArchivos = [];
     const infoList = [];
+    const conteoGlobalMes = {};
     try {
       for (const f of files) {
         const res = await parseWorkbookFile(f, ['USUARIO', 'NOMBRE', 'TIEMPO', 'SERVICIO']);
-        const compactadas = compactarTMO(res.rows);
-        if (compactadas.length) {
-          archivosFilas.push(compactadas);
-          infoList.push(`${res.fileName} (${compactadas.length.toLocaleString('es-PE')})`);
+        const gruposArchivo = agruparTMOPorMes(res.rows, new Date().toISOString(), fallbackMes);
+        const mesesArchivo = Object.keys(gruposArchivo).sort();
+        if (mesesArchivo.length) {
+          let totalArchivo = 0;
+          mesesArchivo.forEach(mk => {
+            const compactadas = compactarTMO(gruposArchivo[mk], mk);
+            if (compactadas.length) {
+              gruposArchivo[mk] = compactadas;
+              totalArchivo += compactadas.length;
+              conteoGlobalMes[mk] = (conteoGlobalMes[mk] || 0) + compactadas.length;
+            } else {
+              delete gruposArchivo[mk];
+            }
+          });
+          if (totalArchivo > 0) {
+            gruposArchivos.push(gruposArchivo);
+            infoList.push(`${res.fileName} (${totalArchivo.toLocaleString('es-PE')})`);
+          }
         }
       }
     } catch (err) {
@@ -2518,34 +2698,50 @@
     }
     e.target.value = '';
 
-    if (!archivosFilas.length) {
+    const mesesToc = Object.keys(conteoGlobalMes).sort();
+    if (!gruposArchivos.length || !mesesToc.length) {
       statusEl.innerHTML = `⚠️ No se encontraron filas válidas en los archivo(s) seleccionados.`;
       return;
     }
 
-    const existentesPrevios = compactarTMO(rawTMO);
-    const fechasPreviasSet = new Set(existentesPrevios.map(r => formatDDMM(r["FECHA INICIO"])).filter(Boolean));
-    let baseTMO = existentesPrevios;
-    const fechasNuevasTotal = new Set();
-
-    archivosFilas.forEach(filasArchivo => {
-      const merge = combinarRegistrosPorFecha(baseTMO, filasArchivo, r => formatDDMM(r["FECHA INICIO"]));
-      baseTMO = merge.combinados;
-      merge.fechasNuevas.forEach(f => fechasNuevasTotal.add(f));
+    let mesDestino = mesesToc[mesesToc.length - 1];
+    let maxMesCnt = -1;
+    mesesToc.forEach(mk => {
+      if (conteoGlobalMes[mk] > maxMesCnt) {
+        maxMesCnt = conteoGlobalMes[mk];
+        mesDestino = mk;
+      }
     });
 
-    const fechasActualizadas = sortDDMMList(Array.from(fechasNuevasTotal));
-    const fechasConservadas = sortDDMMList(Array.from(fechasPreviasSet).filter(f => !fechasNuevasTotal.has(f)));
-    const partesDetalle = [];
-    if (fechasActualizadas.length) partesDetalle.push(`Actualizado ${formatearRangoFechas(fechasActualizadas)}`);
-    if (fechasConservadas.length) partesDetalle.push(`Conservado ${formatearRangoFechas(fechasConservadas)}`);
-    const detalleMerge = partesDetalle.join(' · ');
+    const resumenMesParts = [];
+    mesesToc.forEach(mk => {
+      const previosMes = compactarTMO(tmoPorMes[mk] || [], mk);
+      const fechasPreviasSet = new Set(previosMes.map(r => formatDDMM(r["FECHA INICIO"])).filter(Boolean));
+      let baseMes = previosMes;
+      const fechasNuevasMes = new Set();
 
-    rawTMO = baseTMO;
-    poblarFiltrosTMO();
-    document.getElementById('tmo-dashboard').style.display = 'block';
-    document.getElementById('tmo-sub-info').innerText = `Guardando en la nube: ${infoList.join(' + ')} — Total acumulado: ${rawTMO.length.toLocaleString('es-PE')} registros...`;
-    renderTMOUI();
+      gruposArchivos.forEach(g => {
+        if (!g[mk] || !g[mk].length) return;
+        const merge = combinarRegistrosPorFecha(baseMes, g[mk], r => formatDDMM(r["FECHA INICIO"]));
+        baseMes = merge.combinados;
+        merge.fechasNuevas.forEach(f => fechasNuevasMes.add(f));
+      });
+
+      tmoPorMes[mk] = baseMes;
+      const fechasAct = sortDDMMList(Array.from(fechasNuevasMes));
+      const fechasCons = sortDDMMList(Array.from(fechasPreviasSet).filter(f => !fechasNuevasMes.has(f)));
+      let txt = `${formatearNombreMesKey(mk)}: act. ${formatearRangoFechas(fechasAct)}`;
+      if (fechasCons.length) txt += `, cons. ${formatearRangoFechas(fechasCons)}`;
+      resumenMesParts.push(txt);
+    });
+
+    const detalleMerge = resumenMesParts.join(' | ');
+    seleccionarMesTMO(mesDestino);
+
+    const subInfo = document.getElementById('tmo-sub-info');
+    if (subInfo) {
+      subInfo.innerText = `Guardando en la nube: ${infoList.join(' + ')} — Mes activo: ${formatearNombreMesKey(mesDestino)} (${rawTMO.length.toLocaleString('es-PE')} llamadas)...`;
+    }
     statusEl.innerHTML = `⏳ ${files.length} archivo(s) procesado(s) (${escapeHtml(detalleMerge || 'listo')}). Guardando automáticamente en la nube...`;
     await guardarEnNube('tmo', detalleMerge);
   }
@@ -2593,8 +2789,42 @@
   }
 
   function renderTMOUI() {
-    if (!rawTMO.length) return;
     actualizarBotonesOrigenTMO();
+    const labelMes = tmoMesActual === 'TODOS' ? 'Todos los meses' : formatearNombreMesKey(tmoMesActual);
+    const bannerEl = document.getElementById('banner-tmo-titulo');
+    if (bannerEl) {
+      bannerEl.innerText = `REVISIÓN DE TMO POR OPERADOR — ${labelMes.toUpperCase()} (LLAMADAS CAT · COLUMNA AK: TIEMPO)`;
+    }
+
+    if (!rawTMO.length) {
+      document.getElementById('kpi-llamadas').innerText = '0';
+      document.getElementById('kpi-tmo-seg').innerText = '0,0';
+      document.getElementById('kpi-tmo-min').innerText = '0,00';
+      document.getElementById('kpi-tmo-mmss').innerText = '00:00';
+      document.getElementById('kpi-operadores').innerText = '0';
+
+      const badgeOrigenEl = document.getElementById('tmo-resumen-origen-badge');
+      if (badgeOrigenEl) { badgeOrigenEl.style.display = 'none'; badgeOrigenEl.textContent = ''; }
+
+      const mesesArchivados = Object.keys(tmoPorMes).sort().reverse().filter(mk => mk !== tmoMesActual && (tmoPorMes[mk] || []).length > 0);
+      const btnsHtml = mesesArchivados.map(mk =>
+        `<button type="button" class="btn-mes-shortcut tmo-accent" onclick="seleccionarMesTMO('${mk}')">📊 Ver ${escapeHtml(formatearNombreMesKey(mk))} (${tmoPorMes[mk].length.toLocaleString('es-PE')} llamadas)</button>`
+      ).join('');
+      document.getElementById('container-tmo-tabla').innerHTML = `
+        <div class="empty-month-box">
+          <h3 style="color:#1b365d;">📅 ${escapeHtml(labelMes)} — Sin llamadas cargadas todavía</h3>
+          <p>Sube los archivos Excel de <b>${escapeHtml(labelMes)}</b> en la barra superior y se guardarán automáticamente en la nube. El historial de meses anteriores se conserva automáticamente.</p>
+          ${btnsHtml ? `<div class="empty-month-actions">${btnsHtml}</div>` : ''}
+        </div>`;
+
+      const miniKpisEl = document.getElementById('prod-mini-kpis');
+      if (miniKpisEl) miniKpisEl.innerHTML = '';
+      document.getElementById('container-tmo-grafico').innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:12px;">Sin llamadas en ${escapeHtml(labelMes)}.</div>`;
+      document.getElementById('container-tmo-serv').innerHTML = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td style="text-align:left; font-weight:600;">GENERAL</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">CPSA</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">AGENDADA</td><td>0</td><td>0,0</td><td>00:00</td></tr></tbody></table>`;
+      document.getElementById('container-tmo-orig').innerHTML = `<table id="tbl-tmo-orig" class="excel-grid tmo-tbl"><thead><tr><th>Origen</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td colspan="4" style="padding:14px; color:#64748b;">Sin llamadas en ${escapeHtml(labelMes)}.</td></tr></tbody></table>`;
+      document.getElementById('container-tmo-diario').innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin registros diarios en ${escapeHtml(labelMes)}.</div>`;
+      return;
+    }
     const servFilter = document.getElementById('filter-servicio-tmo').value;
     const origFilter = document.getElementById('filter-origen-tmo').value;
     const turnoFilter = (document.getElementById('filter-turno-tmo') || { value: 'TODOS' }).value;
