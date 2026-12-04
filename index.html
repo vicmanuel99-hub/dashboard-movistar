@@ -311,6 +311,50 @@
       color: #1b365d;
       margin-bottom: 6px;
     }
+    .tmo-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .tmo-section-head .section-label-excel { margin-bottom: 0; }
+    .tmo-origen-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-tmo-origen {
+      background: #eff6ff;
+      color: #1b365d;
+      border: 1px solid #93c5fd;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .btn-tmo-origen:hover { background: #dbeafe; }
+    .btn-tmo-origen.active {
+      background: #1b365d;
+      color: #ffffff;
+      border-color: #1b365d;
+    }
+    .tmo-origen-summary {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #1b365d;
+      background: #e8eef5;
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: none;
+    }
+    tr.tmo-serv-row-active td {
+      background: #dbeafe !important;
+      font-weight: 700;
+    }
 
     table.tmo-tbl thead th {
       background: #1b365d;
@@ -809,7 +853,7 @@
         <select id="filter-servicio-tmo" onchange="renderTMOUI()">
           <option value="TODOS">Servicio: Todos</option>
         </select>
-        <select id="filter-origen-tmo" onchange="renderTMOUI()">
+        <select id="filter-origen-tmo" onchange="onTopOrigenTMOChange()">
           <option value="TODOS">Origen: Todos</option>
         </select>
         <button id="btn-save-tmo" class="btn-cloud" onclick="guardarEnNube('tmo')" style="display:none;">🔄 Reintentar guardado</button>
@@ -853,7 +897,15 @@
       <!-- TABLA IZQUIERDA + PRODUCTIVIDAD DERECHA -->
       <div class="tmo-workspace">
         <div>
-          <div class="section-label-excel">1. RESUMEN DINÁMICO DE TMO POR OPERADOR (HAZ CLIC EN CUALQUIER ENCABEZADO PARA ORDENAR)</div>
+          <div class="tmo-section-head">
+            <div class="section-label-excel">1. RESUMEN DINÁMICO DE TMO POR OPERADOR (HAZ CLIC EN CUALQUIER ENCABEZADO PARA ORDENAR)</div>
+            <div class="tmo-origen-pills">
+              <button type="button" id="btn-tmo-orig-TODOS" class="btn-tmo-origen active" onclick="setOrigenResumenTMO('TODOS')">General</button>
+              <button type="button" id="btn-tmo-orig-AGENDADA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('AGENDADA')">AGENDADA</button>
+              <button type="button" id="btn-tmo-orig-CPSA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('CPSA')">CPSA</button>
+              <span id="tmo-resumen-origen-badge" class="tmo-origen-summary"></span>
+            </div>
+          </div>
           <div class="table-container" id="container-tmo-tabla"></div>
         </div>
 
@@ -1122,6 +1174,7 @@
   let rawTMO = [];
   let sortCalidad = { col: 'prom', dir: 'asc' };
   let sortTMO = { col: 'tmo', dir: 'desc' };
+  let filtroOrigenResumenTMO = 'TODOS';
   let calidadComentariosAll = [];
   let calidadComentariosVisibles = [];
   let iduActualModal = '';
@@ -2503,8 +2556,45 @@
     renderTMOUI();
   }
 
+  function coincideOrigenTMO(origUpper, filtro) {
+    if (!filtro || filtro === 'TODOS') return true;
+    const o = String(origUpper || '').trim().toUpperCase();
+    if (filtro === 'AGENDADA') return o === 'AGENDADA' || o.includes('AGEND');
+    if (filtro === 'CPSA') return o === 'CPSA' || o.includes('CPSA');
+    return o === filtro;
+  }
+
+  function actualizarBotonesOrigenTMO() {
+    ['TODOS', 'AGENDADA', 'CPSA'].forEach(key => {
+      const btn = document.getElementById('btn-tmo-orig-' + key);
+      if (btn) btn.classList.toggle('active', filtroOrigenResumenTMO === key);
+    });
+  }
+
+  function setOrigenResumenTMO(val) {
+    filtroOrigenResumenTMO = val || 'TODOS';
+    const topOrigSel = document.getElementById('filter-origen-tmo');
+    if (topOrigSel && topOrigSel.value !== 'TODOS') {
+      topOrigSel.value = 'TODOS';
+    }
+    actualizarBotonesOrigenTMO();
+    renderTMOUI();
+  }
+
+  function onTopOrigenTMOChange() {
+    const topOrigSel = document.getElementById('filter-origen-tmo');
+    const val = topOrigSel ? String(topOrigSel.value || 'TODOS').toUpperCase() : 'TODOS';
+    if (val === 'TODOS') filtroOrigenResumenTMO = 'TODOS';
+    else if (val.includes('AGEND')) filtroOrigenResumenTMO = 'AGENDADA';
+    else if (val.includes('CPSA')) filtroOrigenResumenTMO = 'CPSA';
+    else filtroOrigenResumenTMO = 'TODOS';
+    actualizarBotonesOrigenTMO();
+    renderTMOUI();
+  }
+
   function renderTMOUI() {
     if (!rawTMO.length) return;
+    actualizarBotonesOrigenTMO();
     const servFilter = document.getElementById('filter-servicio-tmo').value;
     const origFilter = document.getElementById('filter-origen-tmo').value;
     const turnoFilter = (document.getElementById('filter-turno-tmo') || { value: 'TODOS' }).value;
@@ -2536,10 +2626,16 @@
     const colTiempo = keys.find(k => k.toUpperCase() === 'TIEMPO') || keys[36];
 
     const ops = {};
-    const servMap = {};
+    const opsResumen = {};
     const origMap = {};
+    const desgloseOrigResumen = {
+      GENERAL: { key: 'TODOS', nombre: 'GENERAL', llamadas: 0, seg: 0 },
+      CPSA: { key: 'CPSA', nombre: 'CPSA', llamadas: 0, seg: 0 },
+      AGENDADA: { key: 'AGENDADA', nombre: 'AGENDADA', llamadas: 0, seg: 0 }
+    };
     const fechasSet = new Set();
     let totalLlamadas = 0, totalSeg = 0;
+    let resumenLlamadas = 0, resumenSeg = 0;
 
     rawTMO.forEach(r => {
       const serv = String(r[colServ] || 'SIN SERVICIO').trim().toUpperCase();
@@ -2574,9 +2670,25 @@
         ops[keyOp].fechas[fecha].count += 1;
       }
 
-      if (!servMap[serv]) servMap[serv] = { nombre: serv, llamadas: 0, seg: 0 };
-      servMap[serv].llamadas += 1;
-      servMap[serv].seg += seg;
+      desgloseOrigResumen.GENERAL.llamadas += 1;
+      desgloseOrigResumen.GENERAL.seg += seg;
+      if (coincideOrigenTMO(orig, 'CPSA')) {
+        desgloseOrigResumen.CPSA.llamadas += 1;
+        desgloseOrigResumen.CPSA.seg += seg;
+      }
+      if (coincideOrigenTMO(orig, 'AGENDADA')) {
+        desgloseOrigResumen.AGENDADA.llamadas += 1;
+        desgloseOrigResumen.AGENDADA.seg += seg;
+      }
+
+      const pasaOrigenResumen = origFilter !== 'TODOS' ? true : coincideOrigenTMO(orig, filtroOrigenResumenTMO);
+      if (pasaOrigenResumen) {
+        resumenLlamadas += 1;
+        resumenSeg += seg;
+        if (!opsResumen[keyOp]) opsResumen[keyOp] = { usuario: user, nombre, llamadas: 0, seg: 0 };
+        opsResumen[keyOp].llamadas += 1;
+        opsResumen[keyOp].seg += seg;
+      }
 
       if (!origMap[orig]) origMap[orig] = { nombre: orig, llamadas: 0, seg: 0 };
       origMap[orig].llamadas += 1;
@@ -2609,8 +2721,28 @@
       listaOps = listaOps.filter(o => o.usuario.includes(search) || o.nombre.toUpperCase().includes(search));
     }
 
+    let listaOpsResumen = Object.values(opsResumen).map(o => ({
+      ...o,
+      tmo: o.llamadas > 0 ? (o.seg / o.llamadas) : 0
+    }));
+    if (search) {
+      listaOpsResumen = listaOpsResumen.filter(o => o.usuario.includes(search) || o.nombre.toUpperCase().includes(search));
+    }
+
+    const badgeOrigenEl = document.getElementById('tmo-resumen-origen-badge');
+    if (badgeOrigenEl) {
+      if (filtroOrigenResumenTMO !== 'TODOS') {
+        const resumenTmo = resumenLlamadas > 0 ? (resumenSeg / resumenLlamadas) : 0;
+        badgeOrigenEl.textContent = `${filtroOrigenResumenTMO}: ${resumenLlamadas.toLocaleString('es-PE')} llam. · TMO ${formatMMSS(Math.round(resumenTmo))}`;
+        badgeOrigenEl.style.display = 'inline-block';
+      } else {
+        badgeOrigenEl.style.display = 'none';
+        badgeOrigenEl.textContent = '';
+      }
+    }
+
     // 1. TABLA RESUMEN TMO (izquierda)
-    const listaTMO = listaOps.slice().sort((a, b) => {
+    const listaTMO = listaOpsResumen.slice().sort((a, b) => {
       const dir = sortTMO.dir === 'asc' ? 1 : -1;
       if (sortTMO.col === 'usuario') return a.usuario.localeCompare(b.usuario, undefined, { numeric: true }) * dir;
       if (sortTMO.col === 'nombre') return a.nombre.localeCompare(b.nombre) * dir;
@@ -2720,8 +2852,16 @@
     }
     document.getElementById('container-tmo-grafico').innerHTML = htmlG;
 
-    // 2 y 3. DESGLOSES SERVICIO Y ORIGEN
-    renderMiniTabla('container-tmo-serv', 'tbl-tmo-serv', 'Servicio', Object.values(servMap));
+    // 2 y 3. DESGLOSES SERVICIO (GENERAL / CPSA / AGENDADA) Y ORIGEN
+    const itemsServOrigen = [desgloseOrigResumen.GENERAL, desgloseOrigResumen.CPSA, desgloseOrigResumen.AGENDADA];
+    let htmlS = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody>`;
+    itemsServOrigen.forEach(it => {
+      const p = it.llamadas > 0 ? (it.seg / it.llamadas) : 0;
+      const esActivo = origFilter === 'TODOS' && filtroOrigenResumenTMO === it.key;
+      htmlS += `<tr class="${esActivo ? 'tmo-serv-row-active' : ''}" style="cursor:pointer;" title="Haz clic para filtrar el Resumen de TMO por ${it.nombre}" onclick="setOrigenResumenTMO('${it.key}')"><td style="text-align:left; font-weight:600;">${it.nombre}</td><td>${it.llamadas.toLocaleString('es-PE')}</td><td>${p.toFixed(1).replace('.', ',')}</td><td>${formatMMSS(Math.round(p))}</td></tr>`;
+    });
+    htmlS += `</tbody></table>`;
+    document.getElementById('container-tmo-serv').innerHTML = htmlS;
     renderMiniTabla('container-tmo-orig', 'tbl-tmo-orig', 'Origen', Object.values(origMap));
 
     // 4. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (%)
@@ -2799,10 +2939,14 @@
 
   function renderMiniTabla(wrapId, tblId, labelCol, items) {
     let h = `<table id="${tblId}" class="excel-grid tmo-tbl"><thead><tr><th>${labelCol}</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody>`;
-    items.sort((a, b) => b.llamadas - a.llamadas).forEach(it => {
-      const p = it.seg / it.llamadas;
-      h += `<tr><td style="text-align:left; font-weight:600;">${it.nombre}</td><td>${it.llamadas.toLocaleString('es-PE')}</td><td>${p.toFixed(1).replace('.', ',')}</td><td>${formatMMSS(Math.round(p))}</td></tr>`;
-    });
+    if (!items.length) {
+      h += `<tr><td colspan="4" style="padding:14px; color:#64748b;">Sin datos para los filtros seleccionados.</td></tr>`;
+    } else {
+      items.sort((a, b) => b.llamadas - a.llamadas).forEach(it => {
+        const p = it.llamadas > 0 ? (it.seg / it.llamadas) : 0;
+        h += `<tr><td style="text-align:left; font-weight:600;">${it.nombre}</td><td>${it.llamadas.toLocaleString('es-PE')}</td><td>${p.toFixed(1).replace('.', ',')}</td><td>${formatMMSS(Math.round(p))}</td></tr>`;
+      });
+    }
     h += `</tbody></table>`;
     document.getElementById(wrapId).innerHTML = h;
   }
