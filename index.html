@@ -108,20 +108,46 @@
       font-size: 12px;
     }
     .filter-controls select.select-mes-calidad {
-      border: 2px solid #0f4c4c;
-      background: #f0fdfa;
-      color: #0f4c4c;
-      font-weight: 700;
-      padding: 5px 10px;
+      border: 2px solid #0a3636;
+      background: linear-gradient(135deg, #0f4c4c 0%, #156d6d 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(15, 76, 76, 0.25);
       cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .filter-controls select.select-mes-calidad:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 76, 76, 0.35);
+    }
+    .filter-controls select.select-mes-calidad option {
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 600;
     }
     .filter-controls select.select-mes-tmo {
-      border: 2px solid #1b365d;
-      background: #eff6ff;
-      color: #1b365d;
-      font-weight: 700;
-      padding: 5px 10px;
+      border: 2px solid #1e3a8a;
+      background: linear-gradient(135deg, #1b365d 0%, #2563eb 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(27, 54, 93, 0.28);
       cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .filter-controls select.select-mes-tmo:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
+    }
+    .filter-controls select.select-mes-tmo option {
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 600;
     }
     .empty-month-box {
       padding: 28px 20px;
@@ -268,6 +294,52 @@
     .celda-verde { background-color: #c6efce !important; color: #006100; font-weight: 600; }
     .celda-naranja { background-color: #f4b084 !important; color: #833c0c; font-weight: 700; }
     .celda-amarilla { background-color: #ffeb9c !important; color: #9c6500; font-weight: 600; }
+
+    /* Columnas destacadas: Prom. Sat. (Calidad) y Prod. Prom. (TMO) */
+    .col-highlight-cal-top {
+      background: #ccfbf1 !important;
+      color: #0f4c4c !important;
+      border-left: 2px solid #0f4c4c !important;
+      border-right: 2px solid #0f4c4c !important;
+      font-weight: 800 !important;
+    }
+    .col-highlight-cal-th {
+      background: #0a3636 !important;
+      color: #fde68a !important;
+      border-left: 2px solid #f59e0b !important;
+      border-right: 2px solid #f59e0b !important;
+      box-shadow: inset 0 -3px 0 #f59e0b;
+    }
+    .col-highlight-cal-cell {
+      border-left: 2px solid #0f4c4c !important;
+      border-right: 2px solid #0f4c4c !important;
+      font-weight: 800 !important;
+      font-size: 13px;
+    }
+    .col-highlight-cal-cell.col-highlight-empty {
+      background: #f0fdfa !important;
+      color: #64748b;
+    }
+    .col-highlight-tmo-top {
+      background: #dbeafe !important;
+      color: #1b365d !important;
+      border-left: 2px solid #1b365d !important;
+      border-right: 2px solid #1b365d !important;
+      font-weight: 800 !important;
+    }
+    .col-highlight-tmo-th {
+      background: #0f2952 !important;
+      color: #fde68a !important;
+      border-left: 2px solid #f59e0b !important;
+      border-right: 2px solid #f59e0b !important;
+      box-shadow: inset 0 -3px 0 #f59e0b;
+    }
+    .col-highlight-tmo-cell {
+      border-left: 2px solid #1b365d !important;
+      border-right: 2px solid #1b365d !important;
+      font-weight: 800 !important;
+      font-size: 13px;
+    }
 
     /* ============================================================
        ESTILO EXCEL 2: TMO (AZUL CORPORATIVO #1b365d + KPIs + GRÁFICO)
@@ -806,7 +878,7 @@
       <div class="table-container" id="container-calidad-matriz"></div>
 
       <!-- Tablas complementarias: Comparativa Centros y Notas Bajas (3 comentarios) -->
-      <div style="display:grid; grid-template-columns: 0.7fr 1.8fr; gap: 14px; margin-top:16px;">
+      <div style="display:grid; grid-template-columns: 1fr 1.55fr; gap: 14px; margin-top:16px;">
         <div class="sub-card" style="margin-top:0;">
           <div class="sub-card-head">
             <strong style="color:#0f4c4c; font-size:13px;">COMPARATIVA POR CENTROS</strong>
@@ -860,12 +932,6 @@
           <option value="TODOS">Turno: Todos</option>
           <option value="DIURNO">☀️ Turno Día (8h / 6h)</option>
           <option value="NOCTURNO">🌙 Turno Noche (10h)</option>
-        </select>
-        <select id="filter-servicio-tmo" onchange="renderTMOUI()">
-          <option value="TODOS">Servicio: Todos</option>
-        </select>
-        <select id="filter-origen-tmo" onchange="onTopOrigenTMOChange()">
-          <option value="TODOS">Origen: Todos</option>
         </select>
         <button id="btn-save-tmo" class="btn-cloud" onclick="guardarEnNube('tmo')" style="display:none;">🔄 Reintentar guardado</button>
         <button class="btn-export" onclick="exportarTMOMainCSV()">Exportar CSV</button>
@@ -1175,6 +1241,7 @@
 
   let rawCalidad = [];
   let calidadPorMes = {};
+  let calidadMetaCentrosPorMes = {};
   let calidadMesActual = getMesKeyHoy();
   let calidadCloudFecha = '';
   let calidadCargadaDeNube = false;
@@ -1248,17 +1315,136 @@
     return fallbackMesKey || getMesKeyHoy();
   }
 
-  function agruparCalidadPorMes(rows, refIsoFecha, fallbackMesKey) {
+  function esEmailValido(v) {
+    const s = String(v || '').trim();
+    if (!s) return false;
+    const up = s.toUpperCase();
+    if (up === '-' || up === 'N/A' || up === '#N/A' || up === '0' || up === 'NULL' || up === 'SIN EMAIL' || up === 'NO') {
+      return false;
+    }
+    return s.includes('@');
+  }
+
+  function extraerMetaCentrosDeFilas(rows, refIsoFecha, fallbackMesKey) {
     const grupos = {};
     if (!Array.isArray(rows) || !rows.length) return grupos;
     const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
     const keys = Object.keys(rows[0] || {});
+    const colCentro = keys.find(k => k.trim().toUpperCase() === 'CENTRO') || keys[0];
+    const colEmail = keys.find(k => k.trim().toUpperCase() === 'EMAIL')
+      || keys.find(k => k.trim().toUpperCase() === 'E-MAIL')
+      || keys.find(k => k.trim().toUpperCase().includes('EMAIL') || k.trim().toUpperCase().includes('CORREO'))
+      || '';
+    const colFechaResp = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || (keys.length > 50 ? keys[50] : '');
+    const colFechaLlam = keys.find(k => ['fx_llamada', 'fecha_llamada', 'fecha llamada', 'fx_contacto', 'fx_gestion', 'fx_envio', 'fx_interaccion'].includes(k.trim().toLowerCase()))
+      || keys.find(k => k !== colFechaResp && /^(fx_|fecha)/i.test(k.trim()))
+      || '';
+    const colNota = keys.find(k => normalizarTexto(k) === 'SATISFACCION')
+      || keys.find(k => k.toLowerCase() === 'nu_sat')
+      || (keys.length > 4 ? keys[4] : '');
+
+    const obtenerYmFila = r => {
+      if (colFechaResp && r[colFechaResp]) {
+        const ym = extraerAnioMesDeValor(r[colFechaResp], refDate);
+        if (ym) return ym;
+      }
+      if (colFechaLlam && r[colFechaLlam]) {
+        const ym = extraerAnioMesDeValor(r[colFechaLlam], refDate);
+        if (ym) return ym;
+      }
+      return null;
+    };
+
+    const obtenerFechaDDMMFila = r => {
+      const f1 = colFechaResp ? formatDDMM(r[colFechaResp]) : '';
+      if (f1) return f1;
+      const f2 = colFechaLlam ? formatDDMM(r[colFechaLlam]) : '';
+      if (f2) return f2;
+      return 'SIN FECHA';
+    };
+
+    const conteoMes = {};
+    rows.forEach(r => {
+      if (!r || r._META_CENTRO) return;
+      const ym = obtenerYmFila(r);
+      if (ym) {
+        const mk = `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+        conteoMes[mk] = (conteoMes[mk] || 0) + 1;
+      }
+    });
+    let mesDominante = fallbackMesKey || getMesKeyHoy();
+    let maxCnt = 0;
+    Object.entries(conteoMes).forEach(([mk, cnt]) => {
+      if (cnt > maxCnt) { maxCnt = cnt; mesDominante = mk; }
+    });
+
+    const mapa = {};
+    rows.forEach(r => {
+      if (!r || r._META_CENTRO) return;
+      const centroRaw = colCentro ? r[colCentro] : '';
+      const emailRaw = colEmail ? r[colEmail] : '';
+      const notaRaw = colNota ? r[colNota] : '';
+      const tieneCentro = String(centroRaw || '').trim() !== '';
+      const tieneEmail = esEmailValido(emailRaw);
+      const tieneNota = notaRaw !== '' && notaRaw !== null && notaRaw !== undefined;
+      if (!tieneCentro && !tieneEmail && !tieneNota) return;
+
+      const centro = resolverCentroCalidad(centroRaw);
+      const ym = obtenerYmFila(r);
+      const mk = ym ? `${ym.year}-${String(ym.month).padStart(2, '0')}` : mesDominante;
+      const fecha = obtenerFechaDDMMFila(r);
+      const key = `${mk}|${fecha}|${centro}`;
+
+      if (!mapa[key]) {
+        mapa[key] = { _META_CENTRO: true, MES: mk, CENTRO: centro, FECHA: fecha, LLAMADAS: 0, ENVIADAS: 0 };
+      }
+      mapa[key].LLAMADAS += 1;
+      if (tieneEmail) mapa[key].ENVIADAS += 1;
+    });
+
+    Object.values(mapa).forEach(item => {
+      if (!grupos[item.MES]) grupos[item.MES] = [];
+      grupos[item.MES].push(item);
+    });
+    return grupos;
+  }
+
+  function agruparMetaCentrosDesdeNube(rows) {
+    const grupos = {};
+    if (!Array.isArray(rows) || !rows.length) return grupos;
+    rows.forEach(r => {
+      if (!r || !r._META_CENTRO) return;
+      const mk = String(r.MES || '').trim() || getMesKeyHoy();
+      const centro = resolverCentroCalidad(r.CENTRO);
+      const fecha = formatDDMM(r.FECHA) || String(r.FECHA || 'SIN FECHA').trim() || 'SIN FECHA';
+      const llamadas = Number(r.LLAMADAS) || 0;
+      const enviadas = Number(r.ENVIADAS) || 0;
+      if (!llamadas && !enviadas) return;
+      if (!grupos[mk]) grupos[mk] = [];
+      grupos[mk].push({
+        _META_CENTRO: true,
+        MES: mk,
+        CENTRO: centro,
+        FECHA: fecha,
+        LLAMADAS: llamadas,
+        ENVIADAS: enviadas
+      });
+    });
+    return grupos;
+  }
+
+  function agruparCalidadPorMes(rows, refIsoFecha, fallbackMesKey) {
+    const grupos = {};
+    const filasEncuesta = Array.isArray(rows) ? rows.filter(r => r && !r._META_CENTRO) : [];
+    if (!filasEncuesta.length) return grupos;
+    const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
+    const keys = Object.keys(filasEncuesta[0] || {});
     const colFecha = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || keys[50];
-    const colNota = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const colNota = keys.find(k => normalizarTexto(k) === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
 
     // Determinar mes predominante para filas sin fecha
     const conteoMes = {};
-    rows.forEach(r => {
+    filasEncuesta.forEach(r => {
       const rawNota = r[colNota];
       if (rawNota === "" || rawNota === null || rawNota === undefined) return;
       const mk = inferirMesCalidad(r, colFecha, refDate, '');
@@ -1270,7 +1456,7 @@
       if (cnt > maxCnt) { maxCnt = cnt; mesDominante = mk; }
     });
 
-    rows.forEach(r => {
+    filasEncuesta.forEach(r => {
       const rawNota = r[colNota];
       if (rawNota === "" || rawNota === null || rawNota === undefined) return;
       if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
@@ -1351,6 +1537,22 @@
       const compact = compactarCalidad(rows, mk);
       for (let i = 0; i < compact.length; i++) todos.push(compact[i]);
     });
+    Object.keys(calidadMetaCentrosPorMes).sort().forEach(mk => {
+      const metaRows = calidadMetaCentrosPorMes[mk] || [];
+      for (let i = 0; i < metaRows.length; i++) {
+        const m = metaRows[i];
+        if (m && m._META_CENTRO && ((Number(m.LLAMADAS) || 0) > 0 || (Number(m.ENVIADAS) || 0) > 0)) {
+          todos.push({
+            _META_CENTRO: true,
+            MES: mk,
+            CENTRO: resolverCentroCalidad(m.CENTRO),
+            FECHA: formatDDMM(m.FECHA) || String(m.FECHA || 'SIN FECHA'),
+            LLAMADAS: Number(m.LLAMADAS) || 0,
+            ENVIADAS: Number(m.ENVIADAS) || 0
+          });
+        }
+      }
+    });
     return todos;
   }
 
@@ -1390,11 +1592,13 @@
       if (data.calidad && Array.isArray(data.calidad.datos) && data.calidad.datos.length > 0) {
         calidadCloudFecha = data.calidad.fecha || '';
         calidadPorMes = agruparCalidadPorMes(data.calidad.datos, calidadCloudFecha);
+        calidadMetaCentrosPorMes = agruparMetaCentrosDesdeNube(data.calidad.datos);
         const mesHoy = getMesKeyHoy();
         if (!calidadPorMes[mesHoy]) calidadPorMes[mesHoy] = [];
         seleccionarMesCalidad(mesHoy);
       } else {
         calidadPorMes = { [getMesKeyHoy()]: [] };
+        calidadMetaCentrosPorMes = {};
         calidadMesActual = getMesKeyHoy();
         rawCalidad = [];
         poblarMesesCalidad();
@@ -1500,6 +1704,12 @@
                 calidadPorMes[mk] = rows;
               }
             });
+            const prevMeta = agruparMetaCentrosDesdeNube(prevData.calidad.datos);
+            Object.entries(prevMeta).forEach(([mk, rows]) => {
+              if (!calidadMesesModificados.has(mk) && (!calidadMetaCentrosPorMes[mk] || !calidadMetaCentrosPorMes[mk].length)) {
+                calidadMetaCentrosPorMes[mk] = rows;
+              }
+            });
           }
           calidadCargadaDeNube = true;
         } catch (_) {
@@ -1532,8 +1742,9 @@
           calidadMesesModificados.clear();
           poblarMesesCalidad();
           const mesesConDatos = Object.keys(calidadPorMes).sort().reverse().filter(mk => (calidadPorMes[mk] || []).length > 0);
+          const totalEncuestasHist = mesesConDatos.reduce((s, mk) => s + (calidadPorMes[mk] || []).length, 0);
           const resumenMeses = mesesConDatos.map(mk => `${formatearNombreMesKey(mk)}: ${calidadPorMes[mk].length.toLocaleString('es-PE')}`).join(' · ');
-          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${payload.datos.length.toLocaleString('es-PE')} registros en historial — ${resumenMeses}${extraHtml}).`;
+          statusEl.innerHTML = `✅ <span style="color:#15803d; font-weight:700;">¡Guardado automáticamente en la nube!</span> (${totalEncuestasHist.toLocaleString('es-PE')} encuestas en historial — ${resumenMeses}${extraHtml}).`;
         } else {
           tmoCloudFecha = new Date().toISOString();
           poblarMesesTMO();
@@ -1765,6 +1976,16 @@
       resumenActualizados.push(parte);
     });
 
+    const metaSubidos = extraerMetaCentrosDeFilas(res.rows, new Date().toISOString(), mesDestino);
+    Object.keys(metaSubidos).forEach(mk => {
+      const mergeMeta = combinarRegistrosPorFecha(
+        calidadMetaCentrosPorMes[mk] || [],
+        metaSubidos[mk],
+        r => formatDDMM(r.FECHA)
+      );
+      calidadMetaCentrosPorMes[mk] = mergeMeta.combinados;
+    });
+
     seleccionarMesCalidad(mesDestino);
     e.target.value = '';
 
@@ -1806,7 +2027,7 @@
           ${btnsHtml ? `<div class="empty-month-actions">${btnsHtml}</div>` : ''}
         </div>`;
       document.getElementById('container-calidad-centros').innerHTML =
-        `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Encuestas</th><th style="top:0;">Promedio</th></tr></thead><tbody><tr><td colspan="3" style="padding:16px; color:#64748b;">Sin encuestas en ${escapeHtml(labelMes)}</td></tr></tbody></table>`;
+        `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Llamadas</th><th style="top:0;">Enc. Enviadas</th><th class="col-highlight-cal-th" style="top:0;">⭐ Enc. Resp.</th><th class="col-highlight-cal-th" style="top:0;">⭐ Promedio</th></tr></thead><tbody><tr><td colspan="5" style="padding:16px; color:#64748b;">Sin encuestas en ${escapeHtml(labelMes)}</td></tr></tbody></table>`;
       calidadComentariosAll = [];
       renderComentariosCalidad();
       return;
@@ -1945,7 +2166,7 @@
       const td = totDia[f];
       html += `<td>${td.count > 0 ? (td.sum / td.count).toFixed(2).replace('.', ',') : '-'}</td>`;
     });
-    html += `<td class="total-final-box">${promGlobalStr}</td><td class="total-final-box" title="Total de encuestas">${cntGral.toLocaleString('es-PE')}</td></tr>`;
+    html += `<td class="total-final-box col-highlight-cal-top">${promGlobalStr}</td><td class="total-final-box" title="Total de encuestas">${cntGral.toLocaleString('es-PE')}</td></tr>`;
 
     html += `<tr class="header-cols">
       <th class="sticky-c1" onclick="setSortCalidad('mat')">MATRICULA <span class="sort-icon">▼</span></th>
@@ -1953,7 +2174,7 @@
     fechasOrd.forEach(f => {
       html += `<th onclick="setSortCalidad('${f}')">${f} <span class="sort-icon">▼</span></th>`;
     });
-    html += `<th onclick="setSortCalidad('prom')">Prom. Sat. <span class="sort-icon">⇅</span></th><th onclick="setSortCalidad('count')">Encuestas <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
+    html += `<th class="col-highlight-cal-th" onclick="setSortCalidad('prom')">⭐ Prom. Sat. <span class="sort-icon">⇅</span></th><th onclick="setSortCalidad('count')">Encuestas <span class="sort-icon">⇅</span></th></tr></thead><tbody>`;
 
     listaOps.forEach(o => {
       let clsProm = '';
@@ -1975,22 +2196,50 @@
           html += `<td>-</td>`;
         }
       });
-      html += `<td class="${clsProm}">${txtProm}</td><td style="font-weight:700; background:#f8fafc; color:${o.count > 0 ? '#0f172a' : '#94a3b8'};">${o.count}</td></tr>`;
+      html += `<td class="${clsProm ? clsProm + ' col-highlight-cal-cell' : 'col-highlight-cal-cell col-highlight-empty'}">${txtProm}</td><td style="font-weight:700; background:#f8fafc; color:${o.count > 0 ? '#0f172a' : '#94a3b8'};">${o.count}</td></tr>`;
     });
     html += `</tbody></table>`;
     document.getElementById('container-calidad-matriz').innerHTML = html;
 
-    let htmlC = `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Encuestas</th><th style="top:0;">Promedio</th></tr></thead><tbody>`;
-    Object.values(mapCentros).sort((a, b) => (b.sum / b.count) - (a.sum / a.count)).forEach(c => {
-      const p = (c.sum / c.count).toFixed(2).replace('.', ',');
+    const metaPorCentro = {};
+    (calidadMetaCentrosPorMes[calidadMesActual] || []).forEach(m => {
+      const cName = resolverCentroCalidad(m.CENTRO);
+      if (!metaPorCentro[cName]) metaPorCentro[cName] = { llamadas: 0, enviadas: 0 };
+      metaPorCentro[cName].llamadas += Number(m.LLAMADAS) || 0;
+      metaPorCentro[cName].enviadas += Number(m.ENVIADAS) || 0;
+    });
+    Object.keys(metaPorCentro).forEach(cName => {
+      if (!mapCentros[cName]) mapCentros[cName] = { nombre: cName, sum: 0, count: 0, detalles: [] };
+    });
+
+    let htmlC = `<table id="tbl-calidad-centros" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">CENTRO</th><th style="top:0;">Llamadas</th><th style="top:0;">Enc. Enviadas</th><th class="col-highlight-cal-th" style="top:0;">⭐ Enc. Resp.</th><th class="col-highlight-cal-th" style="top:0;">⭐ Promedio</th></tr></thead><tbody>`;
+    Object.values(mapCentros).sort((a, b) => {
+      const pa = a.count > 0 ? (a.sum / a.count) : -1;
+      const pb = b.count > 0 ? (b.sum / b.count) : -1;
+      if (pb !== pa) return pb - pa;
+      const la = metaPorCentro[a.nombre] ? metaPorCentro[a.nombre].llamadas : 0;
+      const lb = metaPorCentro[b.nombre] ? metaPorCentro[b.nombre].llamadas : 0;
+      return lb - la;
+    }).forEach(c => {
+      const promVal = c.count > 0 ? (c.sum / c.count) : null;
+      const p = promVal !== null ? promVal.toFixed(2).replace('.', ',') : '-';
+      const clsPromCentro = promVal !== null
+        ? (promVal >= 4.5 ? 'celda-verde' : (promVal < 4.0 ? 'celda-naranja' : 'celda-amarilla'))
+        : '';
+      const tdProm = `<td class="${clsPromCentro ? clsPromCentro + ' col-highlight-cal-cell' : 'col-highlight-cal-cell col-highlight-empty'}">${p}</td>`;
+      const tdResp = `<td class="col-highlight-cal-cell" style="background:#f0fdfa; color:#0f172a;">${c.count.toLocaleString('es-PE')}</td>`;
+      const metaC = metaPorCentro[c.nombre];
+      const txtLlam = metaC ? metaC.llamadas.toLocaleString('es-PE') : '-';
+      const txtEnv = metaC ? metaC.enviadas.toLocaleString('es-PE') : '-';
+
       if (c.nombre === 'SIN CENTRO') {
         const detalleHtml = (c.detalles || []).map(d => {
           const nomTxt = d.nombre && d.nombre !== d.mat ? `${escapeHtml(d.mat)} — ${escapeHtml(d.nombre)}` : escapeHtml(d.mat);
           return `<div>• ${nomTxt} <span style="color:#64748b;">(${escapeHtml(d.fecha)} · Nota: ${d.nota.toFixed(2).replace('.', ',')})</span></div>`;
         }).join('');
-        htmlC += `<tr style="background:#fee2e2; color:#991b1b; font-weight:700; cursor:pointer;" title="Haz clic para filtrar solo encuestas SIN CENTRO" onclick="seleccionarCentroCalidad('SIN CENTRO')"><td style="text-align:left; white-space:normal;">⚠️ SIN CENTRO<div style="font-size:11px; font-weight:500; color:#7f1d1d; margin-top:3px; line-height:1.35;">${detalleHtml}</div></td><td>${c.count}</td><td>${p}</td></tr>`;
+        htmlC += `<tr style="background:#fee2e2; color:#991b1b; font-weight:700; cursor:pointer;" title="Haz clic para filtrar solo encuestas SIN CENTRO" onclick="seleccionarCentroCalidad('SIN CENTRO')"><td style="text-align:left; white-space:normal;">⚠️ SIN CENTRO<div style="font-size:11px; font-weight:500; color:#7f1d1d; margin-top:3px; line-height:1.35;">${detalleHtml}</div></td><td>${txtLlam}</td><td>${txtEnv}</td>${tdResp}${tdProm}</tr>`;
       } else {
-        htmlC += `<tr style="${c.nombre === 'LIMA' ? 'background:#fef9c3; font-weight:700;' : ''} cursor:pointer;" title="Haz clic para filtrar este centro" onclick="seleccionarCentroCalidad('${escapeHtml(c.nombre)}')"><td style="text-align:left;">${escapeHtml(c.nombre)}</td><td>${c.count}</td><td>${p}</td></tr>`;
+        htmlC += `<tr style="${c.nombre === 'LIMA' ? 'background:#fef9c3; font-weight:700;' : ''} cursor:pointer;" title="Haz clic para filtrar este centro" onclick="seleccionarCentroCalidad('${escapeHtml(c.nombre)}')"><td style="text-align:left;">${escapeHtml(c.nombre)}</td><td>${txtLlam}</td><td>${txtEnv}</td>${tdResp}${tdProm}</tr>`;
       }
     });
     htmlC += `</tbody></table>`;
@@ -2588,21 +2837,12 @@
   }
 
   function poblarFiltrosTMO() {
-    const servSel = document.getElementById('filter-servicio-tmo');
-    const origSel = document.getElementById('filter-origen-tmo');
     if (!rawTMO.length) {
-      if (servSel) servSel.innerHTML = `<option value="TODOS">Servicio: Todos</option>`;
-      if (origSel) origSel.innerHTML = `<option value="TODOS">Origen: Todos</option>`;
       tmoMetaPeriodos = { dias: [], semanas: [], meses: [] };
       return;
     }
     const keys = Object.keys(rawTMO[0] || {});
-    const colS = keys.find(k => k.toUpperCase() === 'SERVICIO') || keys[6];
-    const colO = keys.find(k => k.toUpperCase() === 'ORIGEN') || keys[7];
     const colF = keys.find(k => k.toUpperCase().includes('FECHA INICIO')) || keys[3];
-
-    fillSelectOptions(rawTMO, colS, 'filter-servicio-tmo', 'Servicio: Todos');
-    fillSelectOptions(rawTMO, colO, 'filter-origen-tmo', 'Origen: Todos');
 
     // Construir lista de días, semanas y meses disponibles
     const diasSet = new Set();
@@ -2829,8 +3069,8 @@
       document.getElementById('container-tmo-diario').innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin registros diarios en ${escapeHtml(labelMes)}.</div>`;
       return;
     }
-    const servFilter = document.getElementById('filter-servicio-tmo').value;
-    const origFilter = document.getElementById('filter-origen-tmo').value;
+    const servFilter = (document.getElementById('filter-servicio-tmo') || { value: 'TODOS' }).value;
+    const origFilter = (document.getElementById('filter-origen-tmo') || { value: 'TODOS' }).value;
     const turnoFilter = (document.getElementById('filter-turno-tmo') || { value: 'TODOS' }).value;
     const prodOrder = (document.getElementById('prod-order') || { value: 'desc' }).value;
     const periodoTipo = (document.getElementById('prod-periodo-tipo') || { value: 'TODO' }).value;
@@ -3121,7 +3361,7 @@
         <td class="sticky-c1" style="left:0; background:#e9edf4; text-align:left !important;">PROM. EQUIPO (${listaProd.length})</td>
         <td style="background:#e9edf4;">Jornada Neta</td>
         <td style="background:#e9edf4;">Días</td>
-        <td class="total-final-box">${prodGlobalPct.toFixed(1).replace('.', ',')}%</td>`;
+        <td class="total-final-box col-highlight-tmo-top">${prodGlobalPct.toFixed(1).replace('.', ',')}%</td>`;
     if (esUnDia) {
       htmlD += `<td style="background:#e9edf4;">${formatSegHM(totalSegGest)}</td><td style="background:#e9edf4;">${totalLlamadas.toLocaleString('es-PE')}</td>`;
     }
@@ -3134,7 +3374,7 @@
       <th class="sticky-c1" style="background:#1b365d; left:0; top:29px; z-index:6; text-align:left;">Operador</th>
       <th style="top:29px;">Turno / Neta</th>
       <th style="top:29px;">Días</th>
-      <th style="top:29px;">Prod. Prom.</th>`;
+      <th class="col-highlight-tmo-th" style="top:29px;">⭐ Prod. Prom.</th>`;
     if (esUnDia) {
       htmlD += `<th style="top:29px;">Tiempo Gest.</th><th style="top:29px;">Llamadas</th>`;
     }
@@ -3152,7 +3392,7 @@
           <td class="sticky-c1" style="text-align:left; font-weight:600; left:0;">${o.nombre} <span style="color:#64748b; font-size:10px;">(${o.usuario})</span></td>
           <td>${turnoBadge}</td>
           <td>${o.diasActivos}</td>
-          <td class="${colProm.cls}" title="Total gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)} (${o.llamadas} llam.)">${o.prodPct.toFixed(1).replace('.', ',')}%</td>`;
+          <td class="${colProm.cls} col-highlight-tmo-cell" title="Total gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)} (${o.llamadas} llam.)">${o.prodPct.toFixed(1).replace('.', ',')}%</td>`;
         if (esUnDia) {
           htmlD += `<td style="font-weight:600;">${formatSegHM(o.seg)}</td><td>${o.llamadas}</td>`;
         }
@@ -3198,8 +3438,9 @@
   }
 
   function fillSelectOptions(rows, col, selId, defaultLabel) {
-    const vals = new Set(rows.map(r => String(r[col] || '').trim().toUpperCase()).filter(Boolean));
     const sel = document.getElementById(selId);
+    if (!sel) return;
+    const vals = new Set(rows.map(r => String(r[col] || '').trim().toUpperCase()).filter(Boolean));
     sel.innerHTML = `<option value="TODOS">${defaultLabel}</option>`;
     Array.from(vals).sort().forEach(v => sel.innerHTML += `<option value="${v}">${v}</option>`);
   }
