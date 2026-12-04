@@ -911,9 +911,9 @@
           <div class="tmo-section-head">
             <div class="section-label-excel">1. RESUMEN DINÁMICO DE TMO POR OPERADOR (HAZ CLIC EN CUALQUIER ENCABEZADO PARA ORDENAR)</div>
             <div class="tmo-origen-pills">
-              <button type="button" id="btn-tmo-orig-TODOS" class="btn-tmo-origen active" onclick="setOrigenResumenTMO('TODOS')">General</button>
-              <button type="button" id="btn-tmo-orig-AGENDADA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('AGENDADA')">AGENDADA</button>
-              <button type="button" id="btn-tmo-orig-CPSA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('CPSA')">CPSA</button>
+              <button type="button" id="btn-tmo-orig-TODOS" class="btn-tmo-origen active" onclick="setOrigenResumenTMO('TODOS')" title="Todas las llamadas">General</button>
+              <button type="button" id="btn-tmo-orig-CPSA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('CPSA')" title="Llamadas entrantes (CPSA)">Entrantes</button>
+              <button type="button" id="btn-tmo-orig-AGENDADA" class="btn-tmo-origen" onclick="setOrigenResumenTMO('AGENDADA')" title="Llamadas salientes (AGENDADA + BACKOFFICE)">Salientes</button>
               <span id="tmo-resumen-origen-badge" class="tmo-origen-summary"></span>
             </div>
           </div>
@@ -2755,8 +2755,12 @@
   function coincideOrigenTMO(origUpper, filtro) {
     if (!filtro || filtro === 'TODOS') return true;
     const o = String(origUpper || '').trim().toUpperCase();
-    if (filtro === 'AGENDADA') return o === 'AGENDADA' || o.includes('AGEND');
-    if (filtro === 'CPSA') return o === 'CPSA' || o.includes('CPSA');
+    if (filtro === 'AGENDADA' || filtro === 'SALIENTES') {
+      return o === 'AGENDADA' || o.includes('AGEND') || o.includes('BACKOFFICE') || o.includes('BACK OFFICE');
+    }
+    if (filtro === 'CPSA' || filtro === 'ENTRANTES') {
+      return o === 'CPSA' || o.includes('CPSA');
+    }
     return o === filtro;
   }
 
@@ -2781,7 +2785,7 @@
     const topOrigSel = document.getElementById('filter-origen-tmo');
     const val = topOrigSel ? String(topOrigSel.value || 'TODOS').toUpperCase() : 'TODOS';
     if (val === 'TODOS') filtroOrigenResumenTMO = 'TODOS';
-    else if (val.includes('AGEND')) filtroOrigenResumenTMO = 'AGENDADA';
+    else if (val.includes('AGEND') || val.includes('BACKOFFICE') || val.includes('BACK OFFICE')) filtroOrigenResumenTMO = 'AGENDADA';
     else if (val.includes('CPSA')) filtroOrigenResumenTMO = 'CPSA';
     else filtroOrigenResumenTMO = 'TODOS';
     actualizarBotonesOrigenTMO();
@@ -2820,7 +2824,7 @@
       const miniKpisEl = document.getElementById('prod-mini-kpis');
       if (miniKpisEl) miniKpisEl.innerHTML = '';
       document.getElementById('container-tmo-grafico').innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:12px;">Sin llamadas en ${escapeHtml(labelMes)}.</div>`;
-      document.getElementById('container-tmo-serv').innerHTML = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td style="text-align:left; font-weight:600;">GENERAL</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">CPSA</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">AGENDADA</td><td>0</td><td>0,0</td><td>00:00</td></tr></tbody></table>`;
+      document.getElementById('container-tmo-serv').innerHTML = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td style="text-align:left; font-weight:600;">GENERAL</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">ENTRANTES</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">SALIENTES</td><td>0</td><td>0,0</td><td>00:00</td></tr></tbody></table>`;
       document.getElementById('container-tmo-orig').innerHTML = `<table id="tbl-tmo-orig" class="excel-grid tmo-tbl"><thead><tr><th>Origen</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td colspan="4" style="padding:14px; color:#64748b;">Sin llamadas en ${escapeHtml(labelMes)}.</td></tr></tbody></table>`;
       document.getElementById('container-tmo-diario').innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin registros diarios en ${escapeHtml(labelMes)}.</div>`;
       return;
@@ -2859,9 +2863,9 @@
     const opsResumen = {};
     const origMap = {};
     const desgloseOrigResumen = {
-      GENERAL: { key: 'TODOS', nombre: 'GENERAL', llamadas: 0, seg: 0 },
-      CPSA: { key: 'CPSA', nombre: 'CPSA', llamadas: 0, seg: 0 },
-      AGENDADA: { key: 'AGENDADA', nombre: 'AGENDADA', llamadas: 0, seg: 0 }
+      GENERAL: { key: 'TODOS', nombre: 'GENERAL', tooltip: 'Todas las llamadas', llamadas: 0, seg: 0 },
+      ENTRANTES: { key: 'CPSA', nombre: 'ENTRANTES', tooltip: 'Llamadas entrantes (CPSA)', llamadas: 0, seg: 0 },
+      SALIENTES: { key: 'AGENDADA', nombre: 'SALIENTES', tooltip: 'Llamadas salientes (AGENDADA + BACKOFFICE)', llamadas: 0, seg: 0 }
     };
     const fechasSet = new Set();
     let totalLlamadas = 0, totalSeg = 0;
@@ -2903,12 +2907,12 @@
       desgloseOrigResumen.GENERAL.llamadas += 1;
       desgloseOrigResumen.GENERAL.seg += seg;
       if (coincideOrigenTMO(orig, 'CPSA')) {
-        desgloseOrigResumen.CPSA.llamadas += 1;
-        desgloseOrigResumen.CPSA.seg += seg;
+        desgloseOrigResumen.ENTRANTES.llamadas += 1;
+        desgloseOrigResumen.ENTRANTES.seg += seg;
       }
       if (coincideOrigenTMO(orig, 'AGENDADA')) {
-        desgloseOrigResumen.AGENDADA.llamadas += 1;
-        desgloseOrigResumen.AGENDADA.seg += seg;
+        desgloseOrigResumen.SALIENTES.llamadas += 1;
+        desgloseOrigResumen.SALIENTES.seg += seg;
       }
 
       const pasaOrigenResumen = origFilter !== 'TODOS' ? true : coincideOrigenTMO(orig, filtroOrigenResumenTMO);
@@ -2963,7 +2967,10 @@
     if (badgeOrigenEl) {
       if (filtroOrigenResumenTMO !== 'TODOS') {
         const resumenTmo = resumenLlamadas > 0 ? (resumenSeg / resumenLlamadas) : 0;
-        badgeOrigenEl.textContent = `${filtroOrigenResumenTMO}: ${resumenLlamadas.toLocaleString('es-PE')} llam. · TMO ${formatMMSS(Math.round(resumenTmo))}`;
+        const labelOrigen = filtroOrigenResumenTMO === 'CPSA'
+          ? 'Entrantes'
+          : (filtroOrigenResumenTMO === 'AGENDADA' ? 'Salientes' : filtroOrigenResumenTMO);
+        badgeOrigenEl.textContent = `${labelOrigen}: ${resumenLlamadas.toLocaleString('es-PE')} llam. · TMO ${formatMMSS(Math.round(resumenTmo))}`;
         badgeOrigenEl.style.display = 'inline-block';
       } else {
         badgeOrigenEl.style.display = 'none';
@@ -3082,13 +3089,13 @@
     }
     document.getElementById('container-tmo-grafico').innerHTML = htmlG;
 
-    // 2 y 3. DESGLOSES SERVICIO (GENERAL / CPSA / AGENDADA) Y ORIGEN
-    const itemsServOrigen = [desgloseOrigResumen.GENERAL, desgloseOrigResumen.CPSA, desgloseOrigResumen.AGENDADA];
+    // 2 y 3. DESGLOSES SERVICIO (GENERAL / ENTRANTES / SALIENTES) Y ORIGEN
+    const itemsServOrigen = [desgloseOrigResumen.GENERAL, desgloseOrigResumen.ENTRANTES, desgloseOrigResumen.SALIENTES];
     let htmlS = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody>`;
     itemsServOrigen.forEach(it => {
       const p = it.llamadas > 0 ? (it.seg / it.llamadas) : 0;
       const esActivo = origFilter === 'TODOS' && filtroOrigenResumenTMO === it.key;
-      htmlS += `<tr class="${esActivo ? 'tmo-serv-row-active' : ''}" style="cursor:pointer;" title="Haz clic para filtrar el Resumen de TMO por ${it.nombre}" onclick="setOrigenResumenTMO('${it.key}')"><td style="text-align:left; font-weight:600;">${it.nombre}</td><td>${it.llamadas.toLocaleString('es-PE')}</td><td>${p.toFixed(1).replace('.', ',')}</td><td>${formatMMSS(Math.round(p))}</td></tr>`;
+      htmlS += `<tr class="${esActivo ? 'tmo-serv-row-active' : ''}" style="cursor:pointer;" title="${escapeHtml(it.tooltip || ('Haz clic para filtrar el Resumen de TMO por ' + it.nombre))}" onclick="setOrigenResumenTMO('${it.key}')"><td style="text-align:left; font-weight:600;">${it.nombre}</td><td>${it.llamadas.toLocaleString('es-PE')}</td><td>${p.toFixed(1).replace('.', ',')}</td><td>${formatMMSS(Math.round(p))}</td></tr>`;
     });
     htmlS += `</tbody></table>`;
     document.getElementById('container-tmo-serv').innerHTML = htmlS;
