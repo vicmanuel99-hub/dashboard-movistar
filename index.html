@@ -506,6 +506,37 @@
       cursor: pointer;
     }
     .btn-clear-op:hover { background: #e2e8f0; }
+    .btn-notas-bajas {
+      background: #fff7ed;
+      color: #9a3412;
+      border: 1px solid #fdba74;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-notas-bajas:hover { background: #ffedd5; }
+    .btn-notas-bajas.active {
+      background: #c2410c;
+      color: #ffffff;
+      border-color: #9a3412;
+    }
+    .comment-search-controls select {
+      padding: 5px 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 12px;
+      background: #ffffff;
+      color: #1e293b;
+    }
+    #tbl-calidad-bajas th[onclick] {
+      cursor: pointer;
+      user-select: none;
+    }
+    #tbl-calidad-bajas th[onclick]:hover {
+      background: #166666;
+    }
     .comment-check-wrap {
       display: inline-flex;
       align-items: center;
@@ -732,13 +763,21 @@
 
         <div class="sub-card" style="margin-top:0;">
           <div class="sub-card-head">
-            <strong id="titulo-comentarios-calidad" style="color:#833c0c; font-size:13px;">DETALLE NOTAS BAJAS (&lt; 4,00) — 3 COMENTARIOS UNIDOS</strong>
+            <strong id="titulo-comentarios-calidad" style="color:#0f4c4c; font-size:13px;">COMENTARIOS DE ENCUESTAS — 3 COMENTARIOS UNIDOS</strong>
             <div class="comment-search-controls">
               <input type="text" id="search-comentarios-op" list="datalist-ops-comentarios" placeholder="Operador o matrícula..." onkeydown="if(event.key==='Enter'){buscarComentariosOperador();}" oninput="onInputComentariosOp()" onchange="if(this.value.trim()){buscarComentariosOperador();}">
               <datalist id="datalist-ops-comentarios"></datalist>
               <button type="button" class="btn-search-op" onclick="buscarComentariosOperador()">🔍 Buscar operador</button>
-              <button type="button" id="btn-clear-comentarios-op" class="btn-clear-op" onclick="limpiarBusquedaComentarios()" style="display:none;">✕ Ver notas bajas</button>
-              <label id="wrap-incluir-sin-texto" class="comment-check-wrap" style="display:none;" title="Incluir encuestas del operador que no tienen comentario escrito">
+              <select id="sort-comentarios-calidad" onchange="onSortComentariosChange()" title="Ordenar encuestas">
+                <option value="fecha_desc" selected>📅 Reciente → Antigua</option>
+                <option value="nota_asc">⬆️ Nota: Menor → Mayor</option>
+                <option value="nota_desc">⬇️ Nota: Mayor → Menor</option>
+                <option value="fecha_asc">📅 Antigua → Reciente</option>
+                <option value="nombre_asc">🔤 Operador (A → Z)</option>
+              </select>
+              <button type="button" id="btn-toggle-notas-bajas" class="btn-notas-bajas" onclick="toggleSoloNotasBajas()" title="Ver solo encuestas insatisfechas (nota menor a 4,00)">⚠️ Ver notas bajas</button>
+              <button type="button" id="btn-clear-comentarios-op" class="btn-clear-op" onclick="limpiarBusquedaComentarios()" style="display:none;">✕ Quitar operador</button>
+              <label id="wrap-incluir-sin-texto" class="comment-check-wrap" title="Incluir encuestas que no tienen comentario escrito">
                 <input type="checkbox" id="chk-incluir-sin-texto" onchange="renderComentariosCalidad()"> Incluir sin texto
               </label>
               <button class="btn-export" onclick="exportarComentariosCalidadCSV()">CSV</button>
@@ -1012,7 +1051,7 @@
     }
   });
 
-  // PLANTILLA COMPLETA DE 37 OPERADORES (MATRÍCULA -> NOMBRE)
+  // PLANTILLA COMPLETA DE 38 OPERADORES (MATRÍCULA -> NOMBRE)
   const DB_OPERADORES = {
     "T756315": "AREVALO ACUÑA, HILDELBRANDO",
     "T756311": "MIRANDA LOPEZ, JENNY",
@@ -1048,6 +1087,7 @@
     "T761088": "JARA LLANTOY, RAFAEL AUGUSTO",
     "T761102": "MEJIA GAVILAN, STEVEN",
     "T758694": "ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO",
+    "T764606": "CADILLO CASTRO, NEEL ARTHUR",
     "T764610": "VILLANUEVA CCOYLLO, FLOR DE MARÍA",
     "T764611": "DELGADO CASTILLO, ANTONY NICOL",
     "T764612": "PAJUELO TORRES, VICTOR ANDY"
@@ -1086,6 +1126,8 @@
   let calidadComentariosVisibles = [];
   let iduActualModal = '';
   let filtroOperadorComentarios = '';
+  let soloNotasBajasComentarios = false;
+  let sortComentarios = { col: 'fecha', dir: 'desc' };
 
   function getMesKeyHoy() {
     const hoy = new Date();
@@ -1930,71 +1972,160 @@
 
   function limpiarBusquedaComentarios() {
     const input = document.getElementById('search-comentarios-op');
-    const chk = document.getElementById('chk-incluir-sin-texto');
     if (input) input.value = '';
-    if (chk) chk.checked = false;
     filtroOperadorComentarios = '';
     renderComentariosCalidad();
+  }
+
+  function toggleSoloNotasBajas() {
+    soloNotasBajasComentarios = !soloNotasBajasComentarios;
+    renderComentariosCalidad();
+  }
+
+  function setSortComentarios(col) {
+    if (sortComentarios.col === col) {
+      sortComentarios.dir = sortComentarios.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortComentarios.col = col;
+      sortComentarios.dir = (col === 'nota' || col === 'nombre' || col === 'mat') ? 'asc' : 'desc';
+    }
+    const sel = document.getElementById('sort-comentarios-calidad');
+    if (sel) {
+      const val = `${sortComentarios.col}_${sortComentarios.dir}`;
+      if (Array.from(sel.options).some(o => o.value === val)) sel.value = val;
+    }
+    renderComentariosCalidad();
+  }
+
+  function onSortComentariosChange() {
+    const sel = document.getElementById('sort-comentarios-calidad');
+    if (!sel || !sel.value) return;
+    const [col, dir] = sel.value.split('_');
+    if (col && dir) {
+      sortComentarios = { col, dir };
+      renderComentariosCalidad();
+    }
   }
 
   function renderComentariosCalidad() {
     const tituloEl = document.getElementById('titulo-comentarios-calidad');
     const btnClear = document.getElementById('btn-clear-comentarios-op');
+    const btnBajas = document.getElementById('btn-toggle-notas-bajas');
     const wrapChk = document.getElementById('wrap-incluir-sin-texto');
     const chkIncluir = document.getElementById('chk-incluir-sin-texto');
     const container = document.getElementById('container-calidad-bajas');
     if (!container) return;
 
-    const ordenarFechaDesc = arr => arr.slice().sort((a, b) => {
+    const centroSel = (document.getElementById('filter-centro-calidad') || { value: 'LIMA' }).value || 'LIMA';
+    const labelCentro = centroSel === 'TODOS' ? 'TODOS LOS CENTROS' : centroSel;
+
+    const compararFechaNum = (a, b) => {
+      if (a.fecha === 'SIN FECHA' && b.fecha === 'SIN FECHA') return 0;
       if (a.fecha === 'SIN FECHA') return 1;
       if (b.fecha === 'SIN FECHA') return -1;
       const [da, ma] = String(a.fecha || '').split('/').map(Number);
       const [db, mb] = String(b.fecha || '').split('/').map(Number);
-      return ((mb || 0) - (ma || 0)) || ((db || 0) - (da || 0));
-    });
+      return ((ma || 0) - (mb || 0)) || ((da || 0) - (db || 0));
+    };
 
-    let lista = [];
-    let emptyMsg = 'Sin notas menores a 4,00';
+    if (btnBajas) {
+      btnBajas.classList.toggle('active', soloNotasBajasComentarios);
+      btnBajas.textContent = soloNotasBajasComentarios ? '📋 Ver todos los comentarios' : '⚠️ Ver notas bajas (< 4,00)';
+      btnBajas.title = soloNotasBajasComentarios
+        ? 'Volver a mostrar todas las encuestas con comentario'
+        : 'Filtrar solo encuestas insatisfechas (nota menor a 4,00)';
+    }
 
-    if (!filtroOperadorComentarios) {
-      if (btnClear) btnClear.style.display = 'none';
-      if (wrapChk) wrapChk.style.display = 'none';
-      lista = calidadComentariosAll.filter(c => c.nota < 4);
-      if (tituloEl) {
-        tituloEl.style.color = '#833c0c';
-        tituloEl.textContent = `DETALLE NOTAS BAJAS (< 4,00) — 3 COMENTARIOS UNIDOS (${lista.length})`;
-      }
-    } else {
+    let base = calidadComentariosAll;
+    let labelOp = '';
+    if (filtroOperadorComentarios) {
       if (btnClear) btnClear.style.display = 'inline-block';
-      if (wrapChk) wrapChk.style.display = 'inline-flex';
       const qNorm = normalizarTexto(filtroOperadorComentarios);
-      const todasDelOp = calidadComentariosAll.filter(item => {
+      base = calidadComentariosAll.filter(item => {
         const hay1 = normalizarTexto(`${item.nombre} (${item.mat})`);
         const hay2 = normalizarTexto(`${item.mat} ${item.nombre}`);
         return hay1.includes(qNorm) || hay2.includes(qNorm);
       });
-      const incluirSinTexto = chkIncluir ? chkIncluir.checked : false;
-      lista = ordenarFechaDesc(incluirSinTexto ? todasDelOp : todasDelOp.filter(c => c.tieneTexto));
+      const uniqueOps = new Set(base.map(c => `${c.nombre} (${c.mat})`));
+      labelOp = uniqueOps.size === 1 ? Array.from(uniqueOps)[0] : filtroOperadorComentarios.toUpperCase();
+    } else {
+      if (btnClear) btnClear.style.display = 'none';
+    }
 
-      const uniqueOps = new Set(todasDelOp.map(c => `${c.nombre} (${c.mat})`));
-      const labelOp = uniqueOps.size === 1 ? Array.from(uniqueOps)[0] : filtroOperadorComentarios.toUpperCase();
+    const incluirSinTexto = chkIncluir ? chkIncluir.checked : false;
+    if (wrapChk) wrapChk.style.display = soloNotasBajasComentarios ? 'none' : 'inline-flex';
 
-      if (tituloEl) {
-        tituloEl.style.color = '#0f4c4c';
-        tituloEl.textContent = incluirSinTexto
-          ? `COMENTARIOS DE ${labelOp} — ${lista.length} ENCUESTA(S) (TODAS LAS NOTAS)`
-          : `COMENTARIOS DE ${labelOp} — ${lista.length} CON TEXTO (DE ${todasDelOp.length} ENCUESTAS)`;
+    let lista = soloNotasBajasComentarios
+      ? base.filter(c => c.nota < 4)
+      : (incluirSinTexto ? base.slice() : base.filter(c => c.tieneTexto));
+
+    lista = lista.slice().sort((a, b) => {
+      const dir = sortComentarios.dir === 'asc' ? 1 : -1;
+      if (sortComentarios.col === 'nota') {
+        if (a.nota !== b.nota) return (a.nota - b.nota) * dir;
+        return -compararFechaNum(a, b);
       }
+      if (sortComentarios.col === 'mat') {
+        const cmpM = String(a.mat || '').localeCompare(String(b.mat || ''));
+        return cmpM !== 0 ? cmpM * dir : -compararFechaNum(a, b);
+      }
+      if (sortComentarios.col === 'nombre') {
+        const cmpN = String(a.nombre || '').localeCompare(String(b.nombre || ''));
+        return cmpN !== 0 ? cmpN * dir : -compararFechaNum(a, b);
+      }
+      if (a.fecha === 'SIN FECHA' && b.fecha === 'SIN FECHA') return 0;
+      if (a.fecha === 'SIN FECHA') return 1;
+      if (b.fecha === 'SIN FECHA') return -1;
+      const cmpF = compararFechaNum(a, b);
+      return cmpF !== 0 ? cmpF * dir : (a.nota - b.nota);
+    });
 
-      if (!todasDelOp.length) {
-        emptyMsg = `No se encontraron encuestas para "${escapeHtml(filtroOperadorComentarios)}" en el centro seleccionado.`;
-      } else if (!lista.length) {
-        emptyMsg = `Este operador tiene ${todasDelOp.length} encuesta(s), pero ninguna tiene comentarios escritos. <button type="button" class="btn-clear-op" style="margin-left:6px;" onclick="document.getElementById('chk-incluir-sin-texto').checked=true; renderComentariosCalidad();">Ver sus ${todasDelOp.length} encuesta(s)</button>`;
+    if (tituloEl) {
+      if (soloNotasBajasComentarios) {
+        tituloEl.style.color = '#833c0c';
+        tituloEl.textContent = filtroOperadorComentarios
+          ? `NOTAS BAJAS (< 4,00) DE ${labelOp} — ${lista.length} ENCUESTA(S)`
+          : `DETALLE NOTAS BAJAS (< 4,00) · ${labelCentro} — ${lista.length} ENCUESTA(S)`;
+      } else {
+        tituloEl.style.color = '#0f4c4c';
+        if (filtroOperadorComentarios) {
+          tituloEl.textContent = incluirSinTexto
+            ? `COMENTARIOS DE ${labelOp} — ${lista.length} ENCUESTA(S) (TODAS LAS NOTAS)`
+            : `COMENTARIOS DE ${labelOp} — ${lista.length} CON TEXTO (DE ${base.length} ENCUESTAS)`;
+        } else {
+          tituloEl.textContent = incluirSinTexto
+            ? `ENCUESTAS DE ${labelCentro} — ${lista.length} ENCUESTA(S) (TODAS)`
+            : `COMENTARIOS DE ${labelCentro} — ${lista.length} CON TEXTO (DE ${base.length} ENCUESTAS)`;
+        }
       }
     }
 
+    let emptyMsg = 'Sin encuestas registradas para este filtro';
+    if (filtroOperadorComentarios && !base.length) {
+      emptyMsg = `No se encontraron encuestas para "${escapeHtml(filtroOperadorComentarios)}" en el centro seleccionado.`;
+    } else if (soloNotasBajasComentarios) {
+      emptyMsg = filtroOperadorComentarios
+        ? `${escapeHtml(labelOp)} no tiene notas menores a 4,00 en este periodo. <button type="button" class="btn-clear-op" style="margin-left:6px;" onclick="limpiarBusquedaComentarios()">Ver notas bajas de ${escapeHtml(labelCentro)}</button>`
+        : `Sin notas menores a 4,00 en ${escapeHtml(labelCentro)}.`;
+    } else if (!base.length) {
+      emptyMsg = `Sin encuestas cargadas en ${escapeHtml(labelCentro)} para este mes.`;
+    } else if (!lista.length) {
+      emptyMsg = `Hay ${base.length} encuesta(s), pero ninguna tiene comentarios escritos. <button type="button" class="btn-clear-op" style="margin-left:6px;" onclick="document.getElementById('chk-incluir-sin-texto').checked=true; renderComentariosCalidad();">Ver las ${base.length} encuesta(s)</button>`;
+    }
+
+    const iconSort = col => {
+      if (sortComentarios.col !== col) return '<span class="sort-icon">⇅</span>';
+      return `<span class="sort-icon">${sortComentarios.dir === 'asc' ? '▲' : '▼'}</span>`;
+    };
+
     calidadComentariosVisibles = lista;
-    let htmlB = `<table id="tbl-calidad-bajas" class="excel-grid"><thead><tr class="header-cols"><th style="top:0;">Fecha</th><th style="top:0;">Matrícula</th><th style="top:0;">Operador</th><th style="top:0;">Nota</th><th style="top:0;">Comentarios / Motivos (3 columnas)</th></tr></thead><tbody>`;
+    let htmlB = `<table id="tbl-calidad-bajas" class="excel-grid"><thead><tr class="header-cols">
+      <th style="top:0;" onclick="setSortComentarios('fecha')" title="Ordenar por fecha">Fecha ${iconSort('fecha')}</th>
+      <th style="top:0;" onclick="setSortComentarios('mat')" title="Ordenar por matrícula">Matrícula ${iconSort('mat')}</th>
+      <th style="top:0;" onclick="setSortComentarios('nombre')" title="Ordenar por operador">Operador ${iconSort('nombre')}</th>
+      <th style="top:0;" onclick="setSortComentarios('nota')" title="Ordenar por nota (clic para menor a mayor)">Nota ${iconSort('nota')}</th>
+      <th style="top:0;">Comentarios / Motivos (3 columnas)</th>
+    </tr></thead><tbody>`;
     if (!lista.length) {
       htmlB += `<tr><td colspan="5">${emptyMsg}</td></tr>`;
     } else {
@@ -2099,11 +2230,15 @@
 
   function exportarComentariosCalidadCSV() {
     const sufMes = calidadMesActual ? `_${calidadMesActual}` : '';
+    const centro = (document.getElementById('filter-centro-calidad') || { value: 'LIMA' }).value || 'LIMA';
     if (filtroOperadorComentarios) {
       const safeName = normalizarTexto(filtroOperadorComentarios).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 35) || 'Operador';
-      exportTableCSV('tbl-calidad-bajas', `Comentarios_${safeName}${sufMes}.csv`);
+      const pref = soloNotasBajasComentarios ? 'Notas_Bajas_' : 'Comentarios_';
+      exportTableCSV('tbl-calidad-bajas', `${pref}${safeName}${sufMes}.csv`);
+    } else if (soloNotasBajasComentarios) {
+      exportTableCSV('tbl-calidad-bajas', `Notas_Bajas_${centro}${sufMes}.csv`);
     } else {
-      exportTableCSV('tbl-calidad-bajas', `Notas_Bajas${sufMes}.csv`);
+      exportTableCSV('tbl-calidad-bajas', `Comentarios_${centro}${sufMes}.csv`);
     }
   }
 
