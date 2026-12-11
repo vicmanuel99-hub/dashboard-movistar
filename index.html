@@ -1234,6 +1234,36 @@
     return c;
   }
 
+  function obtenerColNotaCalidad(keys) {
+    if (!Array.isArray(keys) || !keys.length) return '';
+    const byName = keys.find(k => normalizarTexto(k) === 'SATISFACCION')
+      || keys.find(k => k.trim().toLowerCase() === 'nu_sat')
+      || keys.find(k => {
+        const nt = normalizarTexto(k);
+        return nt === 'NOTA' || nt === 'CALIFICACION' || nt === 'PUNTUACION';
+      });
+    if (byName) return byName;
+    if (keys.length > 4) {
+      const k4 = keys[4];
+      const nt4 = normalizarTexto(k4);
+      if (nt4 && !['IDU', 'CENTRO', 'MATRICULA', 'EMAIL', 'CORREO', 'FECHA', 'FX_RESPUESTA_EXT', 'MES'].includes(nt4) && !nt4.includes('IDU')) {
+        return k4;
+      }
+    }
+    return '';
+  }
+
+  function parsearNotaCalidad(rawNota) {
+    if (rawNota === '' || rawNota === null || rawNota === undefined) return null;
+    if (typeof rawNota === 'number') {
+      return (Number.isFinite(rawNota) && rawNota >= 0 && rawNota <= 10) ? rawNota : null;
+    }
+    const s = String(rawNota).trim().replace(',', '.');
+    if (!/^\d+(?:\.\d+)?$/.test(s)) return null;
+    const n = Number(s);
+    return (Number.isFinite(n) && n >= 0 && n <= 10) ? n : null;
+  }
+
   function getNombreOperador(mat, fallback) {
     const m = String(mat || '').trim().toUpperCase();
     if (DB_OPERADORES[m]) return DB_OPERADORES[m];
@@ -1341,9 +1371,7 @@
     const colFechaLlam = keys.find(k => ['fx_llamada', 'fecha_llamada', 'fecha llamada', 'fx_contacto', 'fx_gestion', 'fx_envio', 'fecha_envio', 'fx_creacion', 'fx_interaccion'].includes(k.trim().toLowerCase()))
       || keys.find(k => k !== colFechaResp && /^(fx_|fecha|f_)/i.test(k.trim()))
       || '';
-    const colNota = keys.find(k => normalizarTexto(k) === 'SATISFACCION')
-      || keys.find(k => k.toLowerCase() === 'nu_sat')
-      || (keys.length > 4 ? keys[4] : '');
+    const colNota = obtenerColNotaCalidad(keys);
 
     const obtenerYmFila = r => {
       if (colFechaResp && r[colFechaResp]) {
@@ -1388,7 +1416,7 @@
       const notaRaw = colNota ? r[colNota] : '';
       const tieneCentro = String(centroRaw || '').trim() !== '';
       const tieneEmail = esEmailValido(emailRaw);
-      const tieneNota = notaRaw !== '' && notaRaw !== null && notaRaw !== undefined;
+      const tieneNota = parsearNotaCalidad(notaRaw) !== null;
       if (!tieneCentro && !tieneEmail && !tieneNota) return;
 
       const centro = resolverCentroCalidad(centroRaw);
@@ -1439,13 +1467,13 @@
     const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
     const keys = Object.keys(filasEncuesta[0] || {});
     const colFecha = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || keys[50];
-    const colNota = keys.find(k => normalizarTexto(k) === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const colNota = obtenerColNotaCalidad(keys);
+    if (!colNota) return grupos;
 
     // Determinar mes predominante para filas sin fecha
     const conteoMes = {};
     filasEncuesta.forEach(r => {
-      const rawNota = r[colNota];
-      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
+      if (parsearNotaCalidad(r[colNota]) === null) return;
       const mk = inferirMesCalidad(r, colFecha, refDate, '');
       if (mk && /^\d{4}-\d{2}$/.test(mk)) conteoMes[mk] = (conteoMes[mk] || 0) + 1;
     });
@@ -1456,9 +1484,7 @@
     });
 
     filasEncuesta.forEach(r => {
-      const rawNota = r[colNota];
-      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
-      if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
+      if (parsearNotaCalidad(r[colNota]) === null) return;
       const mk = inferirMesCalidad(r, colFecha, refDate, mesDominante);
       if (!grupos[mk]) grupos[mk] = [];
       grupos[mk].push({ ...r, MES: mk });
@@ -1629,7 +1655,7 @@
       poblarMesesCalidad();
       poblarMesesTMO();
       document.getElementById('status-calidad').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
-      document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tus archivos Excel localmente.";
+      document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
     }
   }
 
@@ -1784,9 +1810,10 @@
   function compactarCalidad(rows, mesKeyOverride) {
     if (!rows.length) return [];
     const keys = Object.keys(rows[0]);
-    const colCentro = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
-    const colMat = keys.find(k => k.toUpperCase() === 'MATRICULA') || keys[28];
-    const colNota = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const colCentro = keys.find(k => normalizarTexto(k) === 'CENTRO') || keys[0];
+    const colMat = keys.find(k => normalizarTexto(k) === 'MATRICULA') || keys[28];
+    const colNota = obtenerColNotaCalidad(keys);
+    if (!colNota) return [];
     const colFecha = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || keys[50];
     const colIdu = keys.find(k => k.trim().toUpperCase() === 'IDU')
       || keys.find(k => k.trim().toUpperCase().includes('IDU'))
@@ -1795,17 +1822,21 @@
     const colC2 = keys.find(k => k.toLowerCase() === 'ds_desc_no_resolucion') || '';
     const colC3 = keys.find(k => k.toLowerCase() === 'ds_comentarios') || '';
 
-    return rows.map(r => ({
-      MES: mesKeyOverride || inferirMesCalidad(r, colFecha, new Date(), calidadMesActual),
-      CENTRO: r[colCentro],
-      MATRICULA: r[colMat],
-      SATISFACCION: r[colNota],
-      fx_respuesta_ext: formatDDMM(r[colFecha]) || r[colFecha],
-      IDU: colIdu ? String(r[colIdu] || '').trim() : '',
-      ds_desc_sat: colC1 ? r[colC1] : '',
-      ds_desc_no_resolucion: colC2 ? r[colC2] : '',
-      ds_comentarios: colC3 ? r[colC3] : ''
-    })).filter(r => r.SATISFACCION !== "" && r.SATISFACCION !== null && r.SATISFACCION !== undefined);
+    return rows.map(r => {
+      const notaVal = parsearNotaCalidad(r[colNota]);
+      if (notaVal === null) return null;
+      return {
+        MES: mesKeyOverride || inferirMesCalidad(r, colFecha, new Date(), calidadMesActual),
+        CENTRO: r[colCentro],
+        MATRICULA: r[colMat],
+        SATISFACCION: notaVal,
+        fx_respuesta_ext: formatDDMM(r[colFecha]) || r[colFecha],
+        IDU: colIdu ? String(r[colIdu] || '').trim() : '',
+        ds_desc_sat: colC1 ? r[colC1] : '',
+        ds_desc_no_resolucion: colC2 ? r[colC2] : '',
+        ds_comentarios: colC3 ? r[colC3] : ''
+      };
+    }).filter(Boolean);
   }
 
   function compactarTMO(rows, mesKeyOverride) {
@@ -1860,8 +1891,8 @@
           const matrix = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: "" });
           let hIdx = 0;
           for (let i = 0; i < Math.min(20, matrix.length); i++) {
-            const up = matrix[i].map(c => String(c || '').trim().toUpperCase());
-            if (keywords.some(k => up.includes(k))) { hIdx = i; break; }
+            const up = matrix[i].map(c => normalizarTexto(c));
+            if (keywords.some(k => up.includes(normalizarTexto(k)))) { hIdx = i; break; }
           }
           const headers = matrix[hIdx].map((h, idx) => String(h || `COL_${idx}`).trim());
           const rows = [];
@@ -1893,13 +1924,11 @@
       return;
     }
     const keys = Object.keys(rawCalidad[0] || {});
-    const colC = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
-    const colN = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const colC = keys.find(k => normalizarTexto(k) === 'CENTRO') || keys[0];
+    const colN = obtenerColNotaCalidad(keys);
     const centros = new Set();
     rawCalidad.forEach(r => {
-      const rawNota = r[colN];
-      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
-      if (isNaN(parseFloat(String(rawNota).replace(',', '.')))) return;
+      if (!colN || parsearNotaCalidad(r[colN]) === null) return;
       centros.add(resolverCentroCalidad(r[colC]));
     });
     sel.innerHTML = `<option value="TODOS">Todos los centros</option>`;
@@ -2033,9 +2062,9 @@
     }
 
     const keys = Object.keys(rawCalidad[0]);
-    const colCentro = keys.find(k => k.toUpperCase() === 'CENTRO') || keys[0];
-    const colMat = keys.find(k => k.toUpperCase() === 'MATRICULA') || keys[28];
-    const colNota = keys.find(k => k.toUpperCase() === 'SATISFACCION') || keys.find(k => k.toLowerCase() === 'nu_sat') || keys[4];
+    const colCentro = keys.find(k => normalizarTexto(k) === 'CENTRO') || keys[0];
+    const colMat = keys.find(k => normalizarTexto(k) === 'MATRICULA') || keys[28];
+    const colNota = obtenerColNotaCalidad(keys);
     const colFecha = keys.find(k => k.toLowerCase() === 'fx_respuesta_ext') || keys[50];
     const colIdu = keys.find(k => k.trim().toUpperCase() === 'IDU')
       || keys.find(k => k.trim().toUpperCase().includes('IDU'))
@@ -2058,10 +2087,8 @@
     rawCalidad.forEach(r => {
       const centro = resolverCentroCalidad(r[colCentro]);
       const mat = String(r[colMat] || '').trim().toUpperCase();
-      const rawNota = r[colNota];
-      if (rawNota === "" || rawNota === null || rawNota === undefined) return;
-      const nota = parseFloat(String(rawNota).replace(',', '.'));
-      if (isNaN(nota)) return;
+      const nota = colNota ? parsearNotaCalidad(r[colNota]) : null;
+      if (nota === null) return;
 
       const fecha = formatDDMM(r[colFecha]);
       const matDisplay = mat || 'SIN MATRÍCULA';
@@ -2220,7 +2247,7 @@
       return eb - ea;
     }).forEach(c => {
       const promVal = c.count > 0 ? (c.sum / c.count) : null;
-      const p = promVal !== null ? promVal.toFixed(2).replace('.', ',') : '-';
+      const p = (promVal !== null && Number.isFinite(promVal)) ? promVal.toFixed(2).replace('.', ',') : '-';
       const tdResp = `<td class="col-centro-hl-cell">${c.count.toLocaleString('es-PE')}</td>`;
       const tdProm = `<td class="col-centro-hl-cell">${p}</td>`;
       const metaC = metaPorCentro[c.nombre];
