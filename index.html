@@ -1091,7 +1091,7 @@
         <code id="detalle-encuesta-idu" class="idu-code">-</code>
         <div style="display:flex; align-items:center; gap:8px;">
           <span id="detalle-idu-feedback" class="idu-feedback"></span>
-          <button type="button" id="btn-copiar-idu" class="btn-upload-trigger" onclick="copiarIduEncuesta()">📋 Copiar IDU</button>
+          <button type="button" id="btn-escuchar-llamada" class="btn-upload-trigger" onclick="escucharLlamadaEncuesta()">🎧 Escuchar llamada</button>
         </div>
       </div>
       <div class="detalle-field-lbl">Comentarios / Motivos (3 columnas)</div>
@@ -1655,7 +1655,7 @@
       poblarMesesCalidad();
       poblarMesesTMO();
       document.getElementById('status-calidad').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
-      document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tu archivo Excel localmente.";
+      document.getElementById('status-tmo').innerText = "No se pudo leer la nube. Puedes cargar tus archivos Excel localmente.";
     }
   }
 
@@ -2500,7 +2500,7 @@
     const matEl = document.getElementById('detalle-encuesta-mat');
     const notaEl = document.getElementById('detalle-encuesta-nota');
     const iduEl = document.getElementById('detalle-encuesta-idu');
-    const btnCopiar = document.getElementById('btn-copiar-idu');
+    const btnEscuchar = document.getElementById('btn-escuchar-llamada');
     const feedbackEl = document.getElementById('detalle-idu-feedback');
     const comEl = document.getElementById('detalle-encuesta-comentarios');
 
@@ -2524,8 +2524,8 @@
         iduEl.style.color = '#64748b';
       }
     }
-    if (btnCopiar) {
-      btnCopiar.style.display = iduActualModal ? 'inline-block' : 'none';
+    if (btnEscuchar) {
+      btnEscuchar.style.display = iduActualModal ? 'inline-block' : 'none';
     }
     if (comEl) {
       comEl.innerHTML = item.texto && item.texto !== '-' ? item.texto : '<span style="color:#64748b;">Sin comentarios registrados.</span>';
@@ -2541,30 +2541,50 @@
     iduActualModal = '';
   }
 
-  async function copiarIduEncuesta() {
-    if (!iduActualModal) return;
+  async function escucharLlamadaEncuesta() {
+    const codigoLlamada = iduActualModal;
+    if (!codigoLlamada) return;
     const feedbackEl = document.getElementById('detalle-idu-feedback');
+    const urlLlamada = `https://apps.mypurecloud.ie/directory/#/analytics/interactions/${encodeURIComponent(codigoLlamada)}/admin?tabId=bccae356-228a-473c-bb99-ae096cfbe4f2`;
+
+    let copiado = false;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(iduActualModal);
+        await navigator.clipboard.writeText(codigoLlamada);
+        copiado = true;
       } else {
         const tmp = document.createElement('textarea');
-        tmp.value = iduActualModal;
+        tmp.value = codigoLlamada;
         tmp.style.position = 'fixed';
         tmp.style.opacity = '0';
         document.body.appendChild(tmp);
         tmp.select();
-        document.execCommand('copy');
+        copiado = document.execCommand('copy');
         document.body.removeChild(tmp);
       }
-      if (feedbackEl) {
-        feedbackEl.textContent = '✅ Copiado';
-        setTimeout(() => {
-          if (feedbackEl.textContent === '✅ Copiado') feedbackEl.textContent = '';
-        }, 2000);
-      }
     } catch (_) {
-      if (feedbackEl) feedbackEl.textContent = 'Selecciona el código para copiar';
+      try {
+        const tmp = document.createElement('textarea');
+        tmp.value = codigoLlamada;
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
+        copiado = document.execCommand('copy');
+        document.body.removeChild(tmp);
+      } catch (__) {
+        copiado = false;
+      }
+    }
+
+    window.open(urlLlamada, '_blank', 'noopener,noreferrer');
+
+    if (feedbackEl) {
+      const msg = copiado ? '✅ IDU copiado y llamada abierta' : '🎧 Llamada abierta';
+      feedbackEl.textContent = msg;
+      setTimeout(() => {
+        if (feedbackEl.textContent === msg) feedbackEl.textContent = '';
+      }, 2500);
     }
   }
 
