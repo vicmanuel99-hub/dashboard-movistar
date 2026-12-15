@@ -843,6 +843,74 @@
       max-height: 220px;
       overflow-y: auto;
     }
+    .btn-enviadas-op {
+      width: 100%;
+      background: #0f4c4c;
+      color: #ffffff;
+      border: none;
+      padding: 7px 12px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .btn-enviadas-op:hover { background: #166666; }
+    .modal-enviadas-card {
+      max-width: 760px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .enviadas-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 640px) { .enviadas-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .enviadas-kpi-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .enviadas-kpi-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+    .enviadas-kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0f4c4c;
+      margin-top: 2px;
+    }
+    .enviadas-notice {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+    .enviadas-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #tbl-calidad-enviadas-op th[onclick] {
+      cursor: pointer;
+      user-select: none;
+    }
+    #tbl-calidad-enviadas-op th[onclick]:hover {
+      background: #166666;
+    }
   </style>
 </head>
 <body>
@@ -900,6 +968,9 @@
             <button class="btn-export" onclick="exportarCentrosCalidadCSV()">CSV</button>
           </div>
           <div class="table-container" style="max-height:320px;" id="container-calidad-centros"></div>
+          <div style="margin-top:10px;">
+            <button type="button" class="btn-enviadas-op" onclick="abrirModalEnviadasOperadores()">📨 Ver encuestas enviadas por operador</button>
+          </div>
         </div>
 
         <div class="sub-card" style="margin-top:0;">
@@ -1117,6 +1188,23 @@
     </div>
   </div>
 
+  <div id="modal-enviadas-operadores" class="modal-clave-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-enviadas-titulo" onclick="if(event.target===this)cerrarModalEnviadasOperadores()">
+    <div class="modal-clave-card modal-enviadas-card">
+      <h3 id="modal-enviadas-titulo">📨 Encuestas Enviadas por Operador</h3>
+      <p id="modal-enviadas-sub" style="font-weight:600; color:#0f4c4c; margin-bottom:10px;"></p>
+      <div id="enviadas-op-notice" class="enviadas-notice" style="display:none;"></div>
+      <div id="enviadas-op-kpis" class="enviadas-kpis"></div>
+      <div class="enviadas-toolbar">
+        <input type="text" id="search-enviadas-op" class="modal-clave-input" style="flex:1; min-width:180px; padding:6px 10px; font-size:12px;" placeholder="🔍 Filtrar operador o matrícula..." oninput="renderModalEnviadasOperadores()">
+        <button type="button" class="btn-export" onclick="exportarEnviadasOperadoresCSV()">Exportar CSV</button>
+      </div>
+      <div class="table-container" style="max-height:420px; margin-top:8px;" id="container-enviadas-operadores"></div>
+      <div class="modal-clave-actions">
+        <button type="button" class="btn-clear-op" onclick="cerrarModalEnviadasOperadores()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="dashboard-footer">
     © <span id="footer-year"></span> Dashboard Operativo Movistar — Calidad &amp; TMO v2.0. Todos los derechos reservados.
   </footer>
@@ -1192,6 +1280,8 @@
       if (modal && modal.classList.contains('open')) cerrarModalClave();
       const modalDetalle = document.getElementById('modal-detalle-encuesta');
       if (modalDetalle && modalDetalle.classList.contains('open')) cerrarDetalleEncuesta();
+      const modalEnv = document.getElementById('modal-enviadas-operadores');
+      if (modalEnv && modalEnv.classList.contains('open')) cerrarModalEnviadasOperadores();
     }
   });
 
@@ -1394,6 +1484,7 @@
     const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
     const keys = Object.keys(rows[0] || {});
     const colCentro = keys.find(k => k.trim().toUpperCase() === 'CENTRO') || keys[0];
+    const colMat = keys.find(k => normalizarTexto(k) === 'MATRICULA') || (keys.length > 28 ? keys[28] : '');
     const colEmail = keys.find(k => k.trim().toUpperCase() === 'EMAIL')
       || keys.find(k => k.trim().toUpperCase() === 'E-MAIL')
       || keys.find(k => k.trim().toUpperCase().includes('EMAIL') || k.trim().toUpperCase().includes('CORREO'))
@@ -1457,9 +1548,13 @@
       const key = `${mk}|${fecha}|${centro}`;
 
       if (!mapa[key]) {
-        mapa[key] = { _META_CENTRO: true, MES: mk, CENTRO: centro, FECHA: fecha, ENVIADAS: 0 };
+        mapa[key] = { _META_CENTRO: true, MES: mk, CENTRO: centro, FECHA: fecha, ENVIADAS: 0, OPS: {} };
       }
       mapa[key].ENVIADAS += 1;
+      const matRaw = colMat ? String(r[colMat] || '').trim().toUpperCase() : '';
+      if (matRaw && !['-', 'N/A', '#N/A', '0', 'NULL', 'SIN MATRICULA', 'SIN MATRÍCULA'].includes(matRaw)) {
+        mapa[key].OPS[matRaw] = (mapa[key].OPS[matRaw] || 0) + 1;
+      }
     });
 
     Object.values(mapa).forEach(item => {
@@ -1480,12 +1575,21 @@
       const enviadas = Number(r.ENVIADAS) || Number(r.LLAMADAS) || 0;
       if (!enviadas) return;
       if (!grupos[mk]) grupos[mk] = [];
+      const opsClean = {};
+      if (r.OPS && typeof r.OPS === 'object' && !Array.isArray(r.OPS)) {
+        Object.entries(r.OPS).forEach(([kMat, vCnt]) => {
+          const mKey = String(kMat || '').trim().toUpperCase();
+          const nCnt = Number(vCnt) || 0;
+          if (mKey && nCnt > 0) opsClean[mKey] = nCnt;
+        });
+      }
       grupos[mk].push({
         _META_CENTRO: true,
         MES: mk,
         CENTRO: centro,
         FECHA: fecha,
-        ENVIADAS: enviadas
+        ENVIADAS: enviadas,
+        OPS: opsClean
       });
     });
     return grupos;
@@ -1599,13 +1703,17 @@
         const m = metaRows[i];
         const env = m ? (Number(m.ENVIADAS) || Number(m.LLAMADAS) || 0) : 0;
         if (m && m._META_CENTRO && env > 0) {
-          todos.push({
+          const rec = {
             _META_CENTRO: true,
             MES: mk,
             CENTRO: resolverCentroCalidad(m.CENTRO),
             FECHA: formatDDMM(m.FECHA) || String(m.FECHA || 'SIN FECHA'),
             ENVIADAS: env
-          });
+          };
+          if (m.OPS && typeof m.OPS === 'object' && Object.keys(m.OPS).length > 0) {
+            rec.OPS = m.OPS;
+          }
+          todos.push(rec);
         }
       }
     });
@@ -2644,6 +2752,196 @@
     } else {
       exportTableCSV('tbl-calidad-bajas', `Comentarios_${centro}${sufMes}.csv`);
     }
+  }
+
+  let sortEnviadasOp = { col: 'enviadas', dir: 'desc' };
+
+  function abrirModalEnviadasOperadores() {
+    const modal = document.getElementById('modal-enviadas-operadores');
+    const searchEl = document.getElementById('search-enviadas-op');
+    if (searchEl) searchEl.value = '';
+    sortEnviadasOp = { col: 'enviadas', dir: 'desc' };
+    renderModalEnviadasOperadores();
+    if (modal) modal.classList.add('open');
+    if (searchEl) searchEl.focus();
+  }
+
+  function cerrarModalEnviadasOperadores() {
+    const modal = document.getElementById('modal-enviadas-operadores');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function setSortEnviadasOp(col) {
+    if (sortEnviadasOp.col === col) {
+      sortEnviadasOp.dir = sortEnviadasOp.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      sortEnviadasOp.col = col;
+      sortEnviadasOp.dir = (col === 'mat' || col === 'nombre') ? 'asc' : 'desc';
+    }
+    renderModalEnviadasOperadores();
+  }
+
+  function renderModalEnviadasOperadores() {
+    const subEl = document.getElementById('modal-enviadas-sub');
+    const noticeEl = document.getElementById('enviadas-op-notice');
+    const kpisEl = document.getElementById('enviadas-op-kpis');
+    const container = document.getElementById('container-enviadas-operadores');
+    if (!container) return;
+
+    const centroSel = (document.getElementById('filter-centro-calidad') || { value: 'LIMA' }).value || 'LIMA';
+    const labelCentro = centroSel === 'TODOS' ? 'TODOS LOS CENTROS' : centroSel;
+    const labelMes = formatearNombreMesKey(calidadMesActual);
+    const search = ((document.getElementById('search-enviadas-op') || { value: '' }).value || '').trim().toUpperCase();
+
+    if (subEl) subEl.textContent = `Centro: ${labelCentro} · Periodo: ${labelMes}`;
+
+    const mapOpsEnv = {};
+    if (centroSel === 'LIMA' || centroSel === 'TODOS') {
+      Object.entries(DB_OPERADORES).forEach(([mat, nom]) => {
+        if (esOperadorRetirado(mat, nom)) return;
+        mapOpsEnv[mat] = { mat, nombre: nom, enviadas: 0, respondidas: 0 };
+      });
+    }
+
+    const metaMes = calidadMetaCentrosPorMes[calidadMesActual] || [];
+    let tieneDetalleEnviadas = false;
+    metaMes.forEach(m => {
+      if (!m || !m._META_CENTRO) return;
+      const cName = resolverCentroCalidad(m.CENTRO);
+      if (centroSel !== 'TODOS' && cName !== centroSel) return;
+      if (m.OPS && typeof m.OPS === 'object') {
+        const entries = Object.entries(m.OPS);
+        if (entries.length > 0) tieneDetalleEnviadas = true;
+        entries.forEach(([matRaw, cntRaw]) => {
+          const mat = String(matRaw || '').trim().toUpperCase();
+          const cnt = Number(cntRaw) || 0;
+          if (!mat || cnt <= 0) return;
+          const nom = getNombreOperador(mat, '');
+          if (esOperadorRetirado(mat, nom)) return;
+          if (!mapOpsEnv[mat]) mapOpsEnv[mat] = { mat, nombre: nom, enviadas: 0, respondidas: 0 };
+          mapOpsEnv[mat].enviadas += cnt;
+        });
+      }
+    });
+
+    if (rawCalidad.length) {
+      const keys = Object.keys(rawCalidad[0] || {});
+      const colCentro = keys.find(k => normalizarTexto(k) === 'CENTRO') || keys[0];
+      const colMat = keys.find(k => normalizarTexto(k) === 'MATRICULA') || keys[28];
+      const colNota = obtenerColNotaCalidad(keys);
+      rawCalidad.forEach(r => {
+        const nota = colNota ? parsearNotaCalidad(r[colNota]) : null;
+        if (nota === null) return;
+        const cName = resolverCentroCalidad(r[colCentro]);
+        if (centroSel !== 'TODOS' && cName !== centroSel) return;
+        const mat = String(r[colMat] || '').trim().toUpperCase();
+        if (!mat) return;
+        const nom = getNombreOperador(mat, r.NOMBRE || r.OPERADOR || '');
+        if (esOperadorRetirado(mat, nom)) return;
+        if (!mapOpsEnv[mat]) mapOpsEnv[mat] = { mat, nombre: nom, enviadas: 0, respondidas: 0 };
+        mapOpsEnv[mat].respondidas += 1;
+      });
+    }
+
+    if (noticeEl) {
+      if (!tieneDetalleEnviadas) {
+        noticeEl.style.display = 'block';
+        noticeEl.innerHTML = `ℹ️ Los datos actuales de <b>${escapeHtml(labelMes)}</b> en la nube se guardaron antes de activar el conteo de encuestas enviadas por operador. <b>Vuelve a subir el Excel de ${escapeHtml(labelMes)} una vez</b> para calcular y guardar las encuestas enviadas de cada operador.`;
+      } else {
+        noticeEl.style.display = 'none';
+        noticeEl.innerHTML = '';
+      }
+    }
+
+    let lista = Object.values(mapOpsEnv).map(o => ({
+      ...o,
+      tasa: (tieneDetalleEnviadas && o.enviadas > 0) ? (o.respondidas / o.enviadas) * 100 : null
+    }));
+
+    const totalOps = lista.length;
+    const totalEnv = lista.reduce((s, o) => s + o.enviadas, 0);
+    const totalResp = lista.reduce((s, o) => s + o.respondidas, 0);
+    const tasaGlobal = (tieneDetalleEnviadas && totalEnv > 0) ? ((totalResp / totalEnv) * 100).toFixed(1).replace('.', ',') + '%' : '-';
+
+    if (kpisEl) {
+      kpisEl.innerHTML = `
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Operadores</div>
+          <div class="enviadas-kpi-val">${totalOps.toLocaleString('es-PE')}</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Enc. Enviadas</div>
+          <div class="enviadas-kpi-val">${tieneDetalleEnviadas ? totalEnv.toLocaleString('es-PE') : '-'}</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Enc. Resp.</div>
+          <div class="enviadas-kpi-val">${totalResp.toLocaleString('es-PE')}</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Tasa Resp.</div>
+          <div class="enviadas-kpi-val">${tasaGlobal}</div>
+        </div>`;
+    }
+
+    if (search) {
+      lista = lista.filter(o => o.mat.includes(search) || o.nombre.toUpperCase().includes(search));
+    }
+
+    lista.sort((a, b) => {
+      const dir = sortEnviadasOp.dir === 'asc' ? 1 : -1;
+      if (sortEnviadasOp.col === 'mat') return a.mat.localeCompare(b.mat) * dir;
+      if (sortEnviadasOp.col === 'nombre') return a.nombre.localeCompare(b.nombre) * dir;
+      if (sortEnviadasOp.col === 'respondidas') {
+        return ((a.respondidas - b.respondidas) * dir) || a.nombre.localeCompare(b.nombre);
+      }
+      if (sortEnviadasOp.col === 'tasa') {
+        const ta = a.tasa === null ? -1 : a.tasa;
+        const tb = b.tasa === null ? -1 : b.tasa;
+        return ((ta - tb) * dir) || a.nombre.localeCompare(b.nombre);
+      }
+      if (tieneDetalleEnviadas && a.enviadas !== b.enviadas) {
+        return (a.enviadas - b.enviadas) * dir;
+      }
+      if (a.respondidas !== b.respondidas) return (a.respondidas - b.respondidas) * dir;
+      return a.nombre.localeCompare(b.nombre);
+    });
+
+    const iconSort = col => {
+      if (sortEnviadasOp.col !== col) return '<span class="sort-icon">⇅</span>';
+      return `<span class="sort-icon">${sortEnviadasOp.dir === 'asc' ? '▲' : '▼'}</span>`;
+    };
+
+    let html = `<table id="tbl-calidad-enviadas-op" class="excel-grid calidad-tbl"><thead><tr class="header-cols">
+      <th style="top:0;" onclick="setSortEnviadasOp('mat')">Matrícula ${iconSort('mat')}</th>
+      <th style="top:0; text-align:left;" onclick="setSortEnviadasOp('nombre')">Operador ${iconSort('nombre')}</th>
+      <th class="col-centro-hl-th" style="top:0;" onclick="setSortEnviadasOp('enviadas')">Enc. Enviadas ${iconSort('enviadas')}</th>
+      <th style="top:0;" onclick="setSortEnviadasOp('respondidas')">Enc. Resp. ${iconSort('respondidas')}</th>
+      <th style="top:0;" onclick="setSortEnviadasOp('tasa')">% Resp. ${iconSort('tasa')}</th>
+    </tr></thead><tbody>`;
+
+    if (!lista.length) {
+      html += `<tr><td colspan="5" style="padding:16px; color:#64748b;">No se encontraron operadores para este filtro.</td></tr>`;
+    } else {
+      lista.forEach(o => {
+        const txtEnv = tieneDetalleEnviadas ? o.enviadas.toLocaleString('es-PE') : '-';
+        const txtTasa = o.tasa !== null ? `${o.tasa.toFixed(1).replace('.', ',')}%` : '-';
+        html += `<tr>
+          <td>${escapeHtml(o.mat)}</td>
+          <td style="text-align:left; font-weight:600;">${escapeHtml(o.nombre)}</td>
+          <td class="col-centro-hl-cell">${txtEnv}</td>
+          <td style="font-weight:600; color:${o.respondidas > 0 ? '#0f172a' : '#94a3b8'};">${o.respondidas.toLocaleString('es-PE')}</td>
+          <td style="color:#475569;">${txtTasa}</td>
+        </tr>`;
+      });
+    }
+    html += `</tbody></table>`;
+    container.innerHTML = html;
+  }
+
+  function exportarEnviadasOperadoresCSV() {
+    const centro = (document.getElementById('filter-centro-calidad') || { value: 'LIMA' }).value || 'LIMA';
+    const sufMes = calidadMesActual ? `_${calidadMesActual}` : '';
+    exportTableCSV('tbl-calidad-enviadas-op', `Encuestas_Enviadas_Operadores_${centro}${sufMes}.csv`);
   }
 
   // =====================================================================
