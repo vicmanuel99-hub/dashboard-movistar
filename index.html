@@ -509,7 +509,7 @@
 
     .prod-bar-row {
       display: grid;
-      grid-template-columns: 168px 1fr 52px;
+      grid-template-columns: 176px 1fr 52px;
       align-items: center;
       gap: 8px;
       margin-bottom: 6px;
@@ -521,6 +521,21 @@
       gap: 5px;
       overflow: hidden;
     }
+    .prod-crown-wrap {
+      display: inline-flex;
+      align-items: center;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    td .prod-crown-wrap { margin-right: 5px; }
+    .prod-crown {
+      display: block;
+      stroke-width: 1.3;
+      stroke-linejoin: round;
+    }
+    .prod-crown-1 { fill: #facc15; stroke: #b45309; filter: drop-shadow(0 1px 1px rgba(180, 83, 9, 0.25)); }
+    .prod-crown-2 { fill: #cbd5e1; stroke: #64748b; filter: drop-shadow(0 1px 1px rgba(100, 116, 139, 0.2)); }
+    .prod-crown-3 { fill: #c87533; stroke: #7c2d12; filter: drop-shadow(0 1px 1px rgba(124, 45, 18, 0.22)); }
     .prod-op-name {
       color: #1e293b;
       font-weight: 600;
@@ -1180,18 +1195,16 @@
     }
   });
 
-  // PLANTILLA COMPLETA DE 40 OPERADORES (MATRÍCULA -> NOMBRE)
+  // PLANTILLA COMPLETA DE 38 OPERADORES (MATRÍCULA -> NOMBRE)
   const DB_OPERADORES = {
     "T756315": "AREVALO ACUÑA, HILDELBRANDO",
     "T756311": "MIRANDA LOPEZ, JENNY",
     "T759420": "APAGUEÑO GONZALES, PATRICIA",
     "T763744": "CHOQUE CASTILLO, YUDEL",
     "T763750": "YUPTON CJUIRO, YOSEPH RICARDO",
-    "T760334": "CARRANZA ALBERCA, DELIA MILENE",
     "T754147": "RODRIGUEZ ALCALA, JUNIOR AGUSTIN",
     "T754832": "RUBIO LOZANO, JUAN CARLOS",
     "T761095": "CARPIO SIMPE, JESUS",
-    "T756111": "REGALADO MATTOS, GIANELLA MARGOT",
     "T755194": "FIGUEROA SANTIVAÑEZ, MARIANELLA",
     "T761090": "HUERTAS EYZAGUIRRE, ROMAN ALEXIS",
     "T759423": "ALEJOS ALTAMIRANO, THONY",
@@ -1215,8 +1228,8 @@
     "T754411": "AVALOS ROMAN, MARCOS ANTONIO",
     "T761088": "JARA LLANTOY, RAFAEL AUGUSTO",
     "T761102": "MEJIA GAVILAN, STEVEN",
-    "T758694": "ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO",
     "T764606": "CADILLO CASTRO, NEEL ARTHUR",
+    "T764609": "TORRES BELTRAN, ANTONELLA NICOLE",
     "T764610": "VILLANUEVA CCOYLLO, FLOR DE MARÍA",
     "T764611": "DELGADO CASTILLO, ANTONY NICOL",
     "T764612": "PAJUELO TORRES, VICTOR ANDY",
@@ -2746,6 +2759,16 @@
     return { bar: '#ef4444', text: '#991b1b', cls: 'celda-prod-baja' };
   }
 
+  function getProdCrownHtml(rank) {
+    if (rank < 1 || rank > 3) return '';
+    const labels = {
+      1: '1.° lugar en productividad (Oro)',
+      2: '2.° lugar en productividad (Plata)',
+      3: '3.° lugar en productividad (Cobre)'
+    };
+    return `<span class="prod-crown-wrap" title="${labels[rank]}" aria-label="${labels[rank]}"><svg class="prod-crown prod-crown-${rank}" viewBox="0 0 24 20" width="13" height="11" aria-hidden="true"><path d="M2 16L4 5l5 5 3-7 3 7 5-5 2 11H2zm1 2h18v1.5H3V18z"/></svg></span>`;
+  }
+
   // =====================================================================
   // LÓGICA TMO + PRODUCTIVIDAD (CON HISTORIAL MENSUAL)
   // =====================================================================
@@ -3318,9 +3341,13 @@
     const totalSegGest = listaProd.reduce((s, o) => s + o.seg, 0);
     const totalSegDisp = listaProd.reduce((s, o) => s + o.segDisponibles, 0);
     const prodGlobalPct = totalSegDisp > 0 ? (totalSegGest / totalSegDisp) * 100 : 0;
-    const sortedBest = listaOps.slice().sort((a, b) => b.prodPct - a.prodPct);
+    const sortedBest = listaOps.slice().sort((a, b) => (b.prodPct - a.prodPct) || a.nombre.localeCompare(b.nombre));
     const topOp = sortedBest[0];
     const lowOp = sortedBest[sortedBest.length - 1];
+    const topProdRank = new Map();
+    sortedBest.slice(0, 3).forEach((o, idx) => {
+      if (o.prodPct > 0) topProdRank.set(`${o.usuario}|${o.nombre.toUpperCase()}`, idx + 1);
+    });
 
     const subEl = document.getElementById('prod-chart-subtitle');
     if (subEl) {
@@ -3360,9 +3387,12 @@
         const tagCls = esNoche ? 'pt-noche' : 'pt-dia';
         const tagTxt = `${esNoche ? '🌙' : '☀️'}${o.jornada.horasBrutas}h`;
         const tip = `${o.nombre} (${o.usuario})\nTurno: ${esNoche ? 'Noche' : 'Día'} · Jornada neta: ${o.jornada.labelNeta}/día (${o.diasActivos}d)\nTiempo gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)}\nProductividad: ${o.prodPct.toFixed(1)}% · ${o.llamadas} llamadas`;
+        const rank = topProdRank.get(`${o.usuario}|${o.nombre.toUpperCase()}`) || 0;
+        const crownHtml = getProdCrownHtml(rank);
         htmlG += `<div class="prod-bar-row" title="${tip}">
           <div class="prod-op-info">
             <span class="prod-turno-tag ${tagCls}">${tagTxt}</span>
+            ${crownHtml}
             <span class="prod-op-name">${o.nombre}</span>
           </div>
           <div class="prod-track">
@@ -3433,8 +3463,10 @@
         const colProm = getProdColor(o.prodPct);
         const esNoche = o.jornada.turno === 'NOCTURNO';
         const turnoBadge = `<span class="prod-turno-tag ${esNoche ? 'pt-noche' : 'pt-dia'}">${esNoche ? '🌙' : '☀️'} ${o.jornada.labelNeta}</span>`;
+        const rank = topProdRank.get(`${o.usuario}|${o.nombre.toUpperCase()}`) || 0;
+        const crownHtml = getProdCrownHtml(rank);
         htmlD += `<tr>
-          <td class="sticky-c1" style="text-align:left; font-weight:600; left:0;">${o.nombre} <span style="color:#64748b; font-size:10px;">(${o.usuario})</span></td>
+          <td class="sticky-c1" style="text-align:left; font-weight:600; left:0;">${crownHtml}${o.nombre} <span style="color:#64748b; font-size:10px;">(${o.usuario})</span></td>
           <td>${turnoBadge}</td>
           <td>${o.diasActivos}</td>
           <td class="${colProm.cls} col-highlight-tmo-cell" title="Total gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)} (${o.llamadas} llam.)">${o.prodPct.toFixed(1).replace('.', ',')}%</td>`;
