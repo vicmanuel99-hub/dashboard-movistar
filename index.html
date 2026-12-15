@@ -1171,6 +1171,14 @@
           <div class="detalle-field-lbl">Nota</div>
           <div id="detalle-encuesta-nota" class="detalle-field-val">-</div>
         </div>
+        <div>
+          <div class="detalle-field-lbl">Número afectado (ANI_VALIDADO)</div>
+          <div id="detalle-encuesta-ani" class="detalle-field-val" style="word-break:break-all; user-select:all;">-</div>
+        </div>
+        <div>
+          <div class="detalle-field-lbl">Correo (Email)</div>
+          <div id="detalle-encuesta-email" class="detalle-field-val" style="word-break:break-all; user-select:all;">-</div>
+        </div>
       </div>
       <div class="detalle-field-lbl">Código de llamada (IDU)</div>
       <div class="idu-box">
@@ -1957,6 +1965,14 @@
     const colIdu = keys.find(k => k.trim().toUpperCase() === 'IDU')
       || keys.find(k => k.trim().toUpperCase().includes('IDU'))
       || (keys.length > 18 ? keys[18] : '');
+    const colEmail = keys.find(k => normalizarTexto(k) === 'EMAIL')
+      || keys.find(k => normalizarTexto(k) === 'E-MAIL')
+      || keys.find(k => normalizarTexto(k).includes('EMAIL') || normalizarTexto(k).includes('CORREO'))
+      || (keys.length > 36 ? keys[36] : '');
+    const colAni = keys.find(k => normalizarTexto(k) === 'ANI_VALIDADO')
+      || keys.find(k => normalizarTexto(k).replace(/[\s_-]+/g, '') === 'ANIVALIDADO')
+      || keys.find(k => normalizarTexto(k).includes('ANI_VALID') || normalizarTexto(k).includes('ANI'))
+      || (keys.length > 24 ? keys[24] : '');
     const colC1 = keys.find(k => k.toLowerCase() === 'ds_desc_sat') || '';
     const colC2 = keys.find(k => k.toLowerCase() === 'ds_desc_no_resolucion') || '';
     const colC3 = keys.find(k => k.toLowerCase() === 'ds_comentarios') || '';
@@ -1971,6 +1987,8 @@
         SATISFACCION: notaVal,
         fx_respuesta_ext: formatDDMM(r[colFecha]) || r[colFecha],
         IDU: colIdu ? String(r[colIdu] || '').trim() : '',
+        EMAIL: colEmail ? String(r[colEmail] || '').trim() : '',
+        ANI_VALIDADO: colAni ? String(r[colAni] || '').trim() : '',
         ds_desc_sat: colC1 ? r[colC1] : '',
         ds_desc_no_resolucion: colC2 ? r[colC2] : '',
         ds_comentarios: colC3 ? r[colC3] : ''
@@ -2208,6 +2226,14 @@
     const colIdu = keys.find(k => k.trim().toUpperCase() === 'IDU')
       || keys.find(k => k.trim().toUpperCase().includes('IDU'))
       || (keys.length > 18 ? keys[18] : '');
+    const colEmail = keys.find(k => normalizarTexto(k) === 'EMAIL')
+      || keys.find(k => normalizarTexto(k) === 'E-MAIL')
+      || keys.find(k => normalizarTexto(k).includes('EMAIL') || normalizarTexto(k).includes('CORREO'))
+      || (keys.length > 36 ? keys[36] : '');
+    const colAni = keys.find(k => normalizarTexto(k) === 'ANI_VALIDADO')
+      || keys.find(k => normalizarTexto(k).replace(/[\s_-]+/g, '') === 'ANIVALIDADO')
+      || keys.find(k => normalizarTexto(k).includes('ANI_VALID') || normalizarTexto(k).includes('ANI'))
+      || (keys.length > 24 ? keys[24] : '');
     const colC1 = keys.find(k => k.toLowerCase() === 'ds_desc_sat') || '';
     const colC2 = keys.find(k => k.toLowerCase() === 'ds_desc_no_resolucion') || '';
     const colC3 = keys.find(k => k.toLowerCase() === 'ds_comentarios') || '';
@@ -2265,6 +2291,8 @@
       if (colC2 && String(r[colC2] || '').trim()) p.push(`<b>[No Resolución]:</b> ${escapeHtml(String(r[colC2]).trim())}`);
       if (colC3 && String(r[colC3] || '').trim()) p.push(`<b>[Comentario]:</b> ${escapeHtml(String(r[colC3]).trim())}`);
       const idu = colIdu ? String(r[colIdu] || '').trim() : '';
+      const email = colEmail ? String(r[colEmail] || '').trim() : '';
+      const ani = colAni ? String(r[colAni] || '').trim() : '';
       comentariosAll.push({
         fecha: fechaDisplay,
         centro,
@@ -2272,6 +2300,8 @@
         nombre: mapOps[keyMat].nombre,
         nota,
         idu,
+        email,
+        ani,
         tieneTexto: p.length > 0,
         texto: p.join('<br>') || '-'
       });
@@ -2623,7 +2653,7 @@
     } else {
       lista.forEach((b, idx) => {
         const clsNota = b.nota >= 4.5 ? 'celda-verde' : (b.nota < 4.0 ? 'celda-naranja' : 'celda-amarilla');
-        htmlB += `<tr class="survey-row-clickable" title="Haz clic para ver el detalle y código IDU de la llamada" onclick="abrirDetalleEncuesta(${idx})"><td>${escapeHtml(b.fecha)}</td><td>${escapeHtml(b.mat)}</td><td style="text-align:left;"><strong>${escapeHtml(b.nombre)}</strong></td><td class="${clsNota}">${b.nota.toFixed(2).replace('.', ',')}</td><td class="wrap-comment">${b.texto}</td></tr>`;
+        htmlB += `<tr class="survey-row-clickable" title="Haz clic para ver el detalle, correo, número afectado (ANI) y código IDU" onclick="abrirDetalleEncuesta(${idx})"><td>${escapeHtml(b.fecha)}</td><td>${escapeHtml(b.mat)}</td><td style="text-align:left;"><strong>${escapeHtml(b.nombre)}</strong></td><td class="${clsNota}">${b.nota.toFixed(2).replace('.', ',')}</td><td class="wrap-comment">${b.texto}</td></tr>`;
       });
     }
     htmlB += `</tbody></table>`;
@@ -2640,6 +2670,8 @@
     const centroEl = document.getElementById('detalle-encuesta-centro');
     const matEl = document.getElementById('detalle-encuesta-mat');
     const notaEl = document.getElementById('detalle-encuesta-nota');
+    const aniEl = document.getElementById('detalle-encuesta-ani');
+    const emailEl = document.getElementById('detalle-encuesta-email');
     const iduEl = document.getElementById('detalle-encuesta-idu');
     const btnEscuchar = document.getElementById('btn-escuchar-llamada');
     const feedbackEl = document.getElementById('detalle-idu-feedback');
@@ -2652,6 +2684,26 @@
     if (notaEl) {
       const clsNota = item.nota >= 4.5 ? 'celda-verde' : (item.nota < 4.0 ? 'celda-naranja' : 'celda-amarilla');
       notaEl.innerHTML = `<span class="${clsNota}" style="padding:2px 8px; border-radius:4px; display:inline-block;">${item.nota.toFixed(2).replace('.', ',')}</span>`;
+    }
+    if (aniEl) {
+      const aniVal = item.ani ? String(item.ani).trim() : '';
+      if (aniVal && !['-', 'N/A', '#N/A', 'NULL'].includes(aniVal.toUpperCase())) {
+        aniEl.textContent = aniVal;
+        aniEl.style.color = '#0f172a';
+      } else {
+        aniEl.textContent = 'Sin dato';
+        aniEl.style.color = '#64748b';
+      }
+    }
+    if (emailEl) {
+      const emailVal = item.email ? String(item.email).trim() : '';
+      if (emailVal && !['-', 'N/A', '#N/A', 'NULL', '0', 'SIN EMAIL', 'NO'].includes(emailVal.toUpperCase())) {
+        emailEl.textContent = emailVal;
+        emailEl.style.color = '#0f4c4c';
+      } else {
+        emailEl.textContent = 'Sin correo';
+        emailEl.style.color = '#64748b';
+      }
     }
 
     iduActualModal = item.idu ? String(item.idu).trim() : '';
