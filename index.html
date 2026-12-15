@@ -1237,6 +1237,24 @@
     "T764616": "MITMA LOPEZ, ELVIS SEBASTIAN"
   };
 
+  // OPERADORES RETIRADOS (EXCLUIDOS DE LISTADOS EN CALIDAD Y TMO)
+  const OPERADORES_RETIRADOS_MAT = new Set([
+    "T756111", // REGALADO MATTOS, GIANELLA MARGOT
+    "T758694", // ALTAMIRANO RAYMUNDO, FABRIZZIO ALESSANDRO
+    "T760334"  // CARRANZA ALBERCA, DELIA MILENE
+  ]);
+
+  function esOperadorRetirado(matOUsuario, nombre) {
+    const mat = String(matOUsuario || '').trim().toUpperCase();
+    if (mat && OPERADORES_RETIRADOS_MAT.has(mat)) return true;
+    const nom = normalizarTexto(nombre);
+    if (!nom) return false;
+    if (nom.includes('REGALADO') && (nom.includes('MATTOS') || nom.includes('GIANELLA'))) return true;
+    if (nom.includes('ALTAMIRANO') && (nom.includes('RAYMUNDO') || nom.includes('FABRIZ'))) return true;
+    if (nom.includes('CARRANZA') && (nom.includes('ALBERCA') || nom.includes('DELIA'))) return true;
+    return false;
+  }
+
   const NOMBRES_MES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
   function resolverCentroCalidad(rawCentro) {
@@ -2106,11 +2124,12 @@
       const fecha = formatDDMM(r[colFecha]);
       const matDisplay = mat || 'SIN MATRÍCULA';
       const fechaDisplay = fecha || (centro === 'SIN CENTRO' ? 'SIN FECHA' : '');
+      const retirado = esOperadorRetirado(mat, r.NOMBRE || r.OPERADOR || '');
 
       if (!mapCentros[centro]) mapCentros[centro] = { nombre: centro, sum: 0, count: 0, detalles: [] };
       mapCentros[centro].sum += nota;
       mapCentros[centro].count += 1;
-      if (centro === 'SIN CENTRO') {
+      if (centro === 'SIN CENTRO' && !retirado) {
         mapCentros[centro].detalles.push({
           mat: matDisplay,
           nombre: mat ? getNombreOperador(mat, '') : 'SIN MATRÍCULA',
@@ -2119,6 +2138,7 @@
         });
       }
 
+      if (retirado) return;
       if (centroSel !== 'TODOS' && centro !== centroSel) return;
       if (centro !== 'SIN CENTRO' && (!mat || !fecha)) return;
 
@@ -3196,6 +3216,7 @@
       if (isNaN(seg) || seg < 0) return;
 
       const nombre = String(r[colNom] || user || 'SIN NOMBRE').trim().replace(/\s+/g, ' ');
+      if (esOperadorRetirado(user, nombre)) return;
       if (fecha) fechasSet.add(fecha);
 
       totalLlamadas += 1;
