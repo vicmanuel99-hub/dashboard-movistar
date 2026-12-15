@@ -1547,7 +1547,7 @@
       st.innerHTML = `⏳ <b>${labelMes}</b> (${cntActual.toLocaleString('es-PE')} registros pendientes de guardar en la nube). Historial en memoria: ${resumenHist || 'ninguno'}.`;
     } else if (cntActual > 0) {
       const fechaC = calidadCloudFecha ? formatearFechaHoraPeru(calidadCloudFecha) : 'Reciente';
-      st.innerHTML = `☁️ <b>${labelMes}</b>: ${cntActual.toLocaleString('es-PE')} registros. Historial: ${resumenHist}. Última actualización nube: <b>${fechaC}</b>.`;
+      st.innerHTML = `<b>Última actualización nube: ${fechaC}</b>`;
     } else {
       const extraHist = resumenHist ? ` Historial archivado disponible: <b>${resumenHist}</b>.` : '';
       st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 encuestas cargadas aún). Sube el Excel de <b>${labelMes}</b> para guardarlo automáticamente en la nube.${extraHist}`;
@@ -2869,7 +2869,7 @@
     }
     if (!st) return;
     if (cntActual > 0) {
-      st.innerHTML = `☁️ <b>${labelMes}</b>: ${cntActual.toLocaleString('es-PE')} llamadas. Historial: ${resumenHist}. Última actualización nube: <b>${fechaT}</b>.`;
+      st.innerHTML = `<b>Última actualización nube: ${fechaT}</b>`;
     } else {
       const extraHist = resumenHist ? ` Historial archivado disponible: <b>${resumenHist}</b>.` : '';
       st.innerHTML = `📅 Mes activo: <b>${labelMes}</b> (0 llamadas cargadas aún). Sube el Excel de <b>${labelMes}</b> para guardarlo automáticamente en la nube.${extraHist}`;
