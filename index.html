@@ -512,8 +512,66 @@
       grid-template-columns: 176px 1fr 52px;
       align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
+      padding: 3px 5px;
+      border-radius: 6px;
       font-size: 11.5px;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+    .prod-bar-row:hover {
+      background-color: #eff6ff;
+    }
+    .prod-bar-row:hover .prod-op-name {
+      color: #1d4ed8;
+      text-decoration: underline;
+    }
+    .prod-chart-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .prod-chart-actions select {
+      padding: 4px 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 11.5px;
+      background: #ffffff;
+      color: #1f2937;
+      font-weight: 600;
+    }
+    .btn-prod-tabla-completa {
+      background: #1b365d;
+      color: #ffffff;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .btn-prod-tabla-completa:hover { background: #264a7e; }
+    .prod-click-hint {
+      text-align: center;
+      font-size: 10.5px;
+      color: #64748b;
+      margin: -4px 0 8px 0;
+    }
+    .modal-prod-op-card {
+      max-width: 740px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .modal-prod-full-card {
+      max-width: 1180px;
+      width: 96vw;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
     }
     .prod-op-info {
       display: flex;
@@ -1106,12 +1164,30 @@
           <div class="chart-subtitle" id="prod-chart-subtitle">
             Base: Jornada laboral − 45 min de descanso (Día 8h → 7h 15m · Noche 10h → 9h 15m)
           </div>
+          <div class="prod-click-hint">👆 Haz clic en cualquier barra para ver su desglose por días</div>
+          <div class="prod-chart-actions">
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              <select id="prod-order" onchange="renderTMOUI()" title="Ordenar productividad">
+                <option value="desc" selected>🏆 Más productivo → Menos</option>
+                <option value="asc">⚠️ Menos productivo → Más</option>
+                <option value="nombre">🔤 Nombre (A → Z)</option>
+              </select>
+              <select id="prod-periodo-tipo" onchange="onProdPeriodoTipoChange()" title="Filtrar por periodo">
+                <option value="TODO" selected>Periodo: Todo</option>
+                <option value="MES">Por Mes</option>
+                <option value="SEMANA">Por Semana</option>
+                <option value="DIA">Por Día</option>
+              </select>
+              <select id="prod-periodo-val" onchange="renderTMOUI()" style="display:none;" title="Seleccionar periodo"></select>
+            </div>
+            <button type="button" class="btn-prod-tabla-completa" onclick="abrirModalProdCompleta()">📅 Ver tabla completa</button>
+          </div>
           <div class="prod-mini-kpis" id="prod-mini-kpis"></div>
           <div id="container-tmo-grafico"></div>
         </div>
       </div>
 
-      <!-- TABLAS SECUNDARIAS: SERVICIO, ANÁLISIS DIARIO DE PRODUCTIVIDAD Y TOP 10 -->
+      <!-- TABLAS SECUNDARIAS: SERVICIO Y TOP 10 -->
       <div class="sub-card">
         <div class="sub-card-head">
           <strong style="color:#1b365d; font-size:13px;">2. DESGLOSE POR SERVICIO</strong>
@@ -1120,42 +1196,10 @@
         <div class="table-container" style="max-height:260px;" id="container-tmo-serv"></div>
       </div>
 
-      <div class="sub-card">
-        <div class="sub-card-head" style="flex-wrap:wrap; gap:8px;">
-          <div>
-            <strong style="color:#1b365d; font-size:13.5px;">3. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (% GESTIONADO VS JORNADA NETA)</strong>
-            <div style="font-size:11px; color:#64748b; margin-top:2px;">
-              Descuento aplicado: <b>45 min</b> de descanso diario (10h → 9h 15m · 8h → 7h 15m · 6h → 5h 15m). Pasa el mouse por cualquier porcentaje para ver horas gestionadas y llamadas.
-            </div>
-          </div>
-          <div class="prod-filters-bar">
-            <select id="prod-order" onchange="renderTMOUI()" title="Ordenar productividad">
-              <option value="desc" selected>🏆 Más productivo → Menos</option>
-              <option value="asc">⚠️ Menos productivo → Más</option>
-              <option value="nombre">🔤 Nombre (A → Z)</option>
-            </select>
-            <select id="prod-turno" onchange="syncProdControls('bottom')" title="Filtrar por turno">
-              <option value="TODOS">Turno: Todos</option>
-              <option value="DIURNO">☀️ Día (8h / 6h)</option>
-              <option value="NOCTURNO">🌙 Noche (10h)</option>
-            </select>
-            <select id="prod-periodo-tipo" onchange="onProdPeriodoTipoChange()" title="Agrupar o filtrar por periodo">
-              <option value="TODO" selected>Periodo: Todo</option>
-              <option value="MES">Por Mes</option>
-              <option value="SEMANA">Por Semana</option>
-              <option value="DIA">Por Día</option>
-            </select>
-            <select id="prod-periodo-val" onchange="renderTMOUI()" style="display:none;" title="Seleccionar periodo"></select>
-            <button class="btn-export" onclick="exportTableCSV('tbl-prod-diario', 'Productividad_Diaria_Operador.csv')">CSV</button>
-          </div>
-        </div>
-        <div class="table-container" style="max-height:480px;" id="container-tmo-diario"></div>
-      </div>
-
       <div class="sub-card" id="card-top10-operadores">
         <div class="sub-card-head" style="flex-wrap:wrap; gap:8px;">
           <div>
-            <strong id="titulo-top10-operadores" style="color:#1b365d; font-size:13.5px;">4. 🏆 TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)</strong>
+            <strong id="titulo-top10-operadores" style="color:#1b365d; font-size:13.5px;">3. 🏆 TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)</strong>
             <div id="sub-top10-formula" class="top10-formula-bar">
               Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> · <b>Días 10%</b>
             </div>
@@ -1248,6 +1292,47 @@
     </div>
   </div>
 
+  <div id="modal-prod-operador" class="modal-clave-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-prod-op-titulo" onclick="if(event.target===this)cerrarModalProdOperador()">
+    <div class="modal-clave-card modal-prod-op-card">
+      <h3 id="modal-prod-op-titulo" style="color:#1b365d;">📅 Desglose Diario de Productividad</h3>
+      <p id="modal-prod-op-sub" style="font-weight:600; color:#1b365d; margin-bottom:10px;"></p>
+      <div id="modal-prod-op-kpis" class="enviadas-kpis"></div>
+      <div class="table-container" style="max-height:390px; margin-top:4px;" id="container-prod-operador-detalle"></div>
+      <div class="modal-clave-actions" style="justify-content:space-between; flex-wrap:wrap;">
+        <button type="button" class="btn-prod-tabla-completa" onclick="abrirTablaCompletaDesdeOperador()">📅 Ver tabla completa (todos los operadores)</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn-export" onclick="exportarProdOperadorCSV()">Exportar CSV</button>
+          <button type="button" class="btn-clear-op" onclick="cerrarModalProdOperador()">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-prod-completa" class="modal-clave-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-prod-full-titulo" onclick="if(event.target===this)cerrarModalProdCompleta()">
+    <div class="modal-clave-card modal-prod-full-card">
+      <div class="sub-card-head" style="margin-bottom:8px;">
+        <div>
+          <h3 id="modal-prod-full-titulo" style="color:#1b365d; margin:0 0 2px 0;">📊 ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (% GESTIONADO VS JORNADA NETA)</h3>
+          <div style="font-size:11px; color:#64748b;">
+            Descuento aplicado: <b>45 min</b> de descanso diario (10h → 9h 15m · 8h → 7h 15m · 6h → 5h 15m). Pasa el mouse por cualquier porcentaje para ver horas gestionadas y llamadas.
+          </div>
+        </div>
+        <div class="prod-filters-bar">
+          <select id="prod-turno" onchange="syncProdControls('bottom')" title="Filtrar por turno">
+            <option value="TODOS">Turno: Todos</option>
+            <option value="DIURNO">☀️ Día (8h / 6h)</option>
+            <option value="NOCTURNO">🌙 Noche (10h)</option>
+          </select>
+          <button type="button" class="btn-export" onclick="exportTableCSV('tbl-prod-diario', 'Productividad_Diaria_Operador.csv')">Exportar CSV</button>
+        </div>
+      </div>
+      <div class="table-container" style="max-height:66vh;" id="container-tmo-diario"></div>
+      <div class="modal-clave-actions">
+        <button type="button" class="btn-clear-op" onclick="cerrarModalProdCompleta()">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <footer class="dashboard-footer">
     © <span id="footer-year"></span> Dashboard Operativo Movistar — Calidad &amp; TMO v2.0. Todos los derechos reservados.
   </footer>
@@ -1325,6 +1410,10 @@
       if (modalDetalle && modalDetalle.classList.contains('open')) cerrarDetalleEncuesta();
       const modalEnv = document.getElementById('modal-enviadas-operadores');
       if (modalEnv && modalEnv.classList.contains('open')) cerrarModalEnviadasOperadores();
+      const modalProdOp = document.getElementById('modal-prod-operador');
+      if (modalProdOp && modalProdOp.classList.contains('open')) cerrarModalProdOperador();
+      const modalProdFull = document.getElementById('modal-prod-completa');
+      if (modalProdFull && modalProdFull.classList.contains('open')) cerrarModalProdCompleta();
     }
   });
 
@@ -3543,6 +3632,7 @@
       document.getElementById('container-tmo-grafico').innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:12px;">Sin llamadas en ${escapeHtml(labelMes)}.</div>`;
       document.getElementById('container-tmo-serv').innerHTML = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td style="text-align:left; font-weight:600;">GENERAL</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">ENTRANTES</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">SALIENTES</td><td>0</td><td>0,0</td><td>00:00</td></tr></tbody></table>`;
       document.getElementById('container-tmo-diario').innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin registros diarios en ${escapeHtml(labelMes)}.</div>`;
+      ultimosDatosProd = { listaProd: [], fechasOrd: [], periodoEtiqueta: '', labelMes };
       const top10EmptyEl = document.getElementById('container-tmo-top10');
       if (top10EmptyEl) top10EmptyEl.innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin datos para calcular el Top 10 en ${escapeHtml(labelMes)}.</div>`;
       return;
@@ -3790,16 +3880,16 @@
     if (!listaProd.length) {
       htmlG = `<div style="text-align:center; padding:24px; color:#64748b; font-size:12px;">Sin operadores para mostrar con estos filtros.</div>`;
     } else {
-      listaProd.forEach(o => {
+      listaProd.forEach((o, idx) => {
         const pctBar = Math.min(100, Math.max(2, o.prodPct));
         const col = getProdColor(o.prodPct);
         const esNoche = o.jornada.turno === 'NOCTURNO';
         const tagCls = esNoche ? 'pt-noche' : 'pt-dia';
         const tagTxt = `${esNoche ? '🌙' : '☀️'}${o.jornada.horasBrutas}h`;
-        const tip = `${o.nombre} (${o.usuario})\nTurno: ${esNoche ? 'Noche' : 'Día'} · Jornada neta: ${o.jornada.labelNeta}/día (${o.diasActivos}d)\nTiempo gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)}\nProductividad: ${o.prodPct.toFixed(1)}% · ${o.llamadas} llamadas`;
+        const tip = `${o.nombre} (${o.usuario})\nTurno: ${esNoche ? 'Noche' : 'Día'} · Jornada neta: ${o.jornada.labelNeta}/día (${o.diasActivos}d)\nTiempo gestionado: ${formatSegHM(o.seg)} de ${formatSegHM(o.segDisponibles)}\nProductividad: ${o.prodPct.toFixed(1)}% · ${o.llamadas} llamadas\nClic para ver desglose por días`;
         const rank = topProdRank.get(`${o.usuario}|${o.nombre.toUpperCase()}`) || 0;
         const crownHtml = getProdCrownHtml(rank);
-        htmlG += `<div class="prod-bar-row" title="${tip}">
+        htmlG += `<div class="prod-bar-row" title="${tip}" onclick="abrirModalProdOperador(${idx})">
           <div class="prod-op-info">
             <span class="prod-turno-tag ${tagCls}">${tagTxt}</span>
             ${crownHtml}
@@ -3898,9 +3988,128 @@
     }
     htmlD += `</tbody></table>`;
     document.getElementById('container-tmo-diario').innerHTML = htmlD;
+    ultimosDatosProd = { listaProd, fechasOrd, periodoEtiqueta, labelMes };
 
-    // 4. TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)
+    // 3. TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)
     renderTop10Operadores(listaOpsCompleta, fechasOrd, search, labelMes);
+  }
+
+  let ultimosDatosProd = { listaProd: [], fechasOrd: [], periodoEtiqueta: '', labelMes: '' };
+  let operadorProdModalActual = null;
+
+  function abrirModalProdOperador(idx) {
+    const o = (ultimosDatosProd.listaProd || [])[idx];
+    if (!o) return;
+    operadorProdModalActual = o;
+
+    const modal = document.getElementById('modal-prod-operador');
+    const tituloEl = document.getElementById('modal-prod-op-titulo');
+    const subEl = document.getElementById('modal-prod-op-sub');
+    const kpisEl = document.getElementById('modal-prod-op-kpis');
+    const container = document.getElementById('container-prod-operador-detalle');
+
+    const esNoche = o.jornada.turno === 'NOCTURNO';
+    const turnoLabel = `${esNoche ? '🌙 Turno Noche' : '☀️ Turno Día'} (${o.jornada.horasBrutas}h → Neta ${o.jornada.labelNeta}/día)`;
+    const fechasOrd = ultimosDatosProd.fechasOrd || [];
+    const colProm = getProdColor(o.prodPct);
+
+    if (tituloEl) tituloEl.textContent = `📅 Desglose Diario — ${o.nombre}`;
+    if (subEl) subEl.textContent = `Usuario: ${o.usuario} · ${turnoLabel} · ${ultimosDatosProd.labelMes} (${ultimosDatosProd.periodoEtiqueta})`;
+    if (kpisEl) {
+      kpisEl.innerHTML = `
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Prod. Promedio</div>
+          <div class="enviadas-kpi-val" style="color:${colProm.text};">${o.prodPct.toFixed(1).replace('.', ',')}%</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Días Activos</div>
+          <div class="enviadas-kpi-val" style="color:#1b365d;">${o.diasActivos} / ${fechasOrd.length || o.diasActivos}</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Tiempo Gest.</div>
+          <div class="enviadas-kpi-val" style="color:#1b365d;">${formatSegHM(o.seg)}</div>
+        </div>
+        <div class="enviadas-kpi-box">
+          <div class="enviadas-kpi-lbl">Llamadas / TMO</div>
+          <div class="enviadas-kpi-val" style="color:#1b365d; font-size:14px;">${o.llamadas.toLocaleString('es-PE')} · ${formatMMSS(Math.round(o.tmo))}</div>
+        </div>`;
+    }
+
+    if (container) {
+      let html = `<table id="tbl-prod-operador-detalle" class="excel-grid tmo-tbl"><thead><tr>
+        <th>Fecha</th>
+        <th>Prod. (%)</th>
+        <th>Tiempo Gestionado</th>
+        <th>Jornada Neta</th>
+        <th>Llamadas</th>
+        <th>TMO (mm:ss)</th>
+      </tr></thead><tbody>`;
+
+      if (!fechasOrd.length) {
+        html += `<tr><td colspan="6" style="padding:16px; color:#64748b;">Sin fechas registradas en este periodo.</td></tr>`;
+      } else {
+        fechasOrd.forEach(f => {
+          const c = o.fechas[f];
+          if (c) {
+            const pctDia = (c.sum / o.jornada.segNetosDia) * 100;
+            const colD = getProdColor(pctDia);
+            const tmoDia = c.count > 0 ? (c.sum / c.count) : 0;
+            html += `<tr>
+              <td style="font-weight:700;">${escapeHtml(f)}</td>
+              <td class="${colD.cls}">${pctDia.toFixed(1).replace('.', ',')}%</td>
+              <td style="font-weight:600;">${formatSegHM(c.sum)}</td>
+              <td style="color:#475569;">${o.jornada.labelNeta}</td>
+              <td>${c.count.toLocaleString('es-PE')}</td>
+              <td>${formatMMSS(Math.round(tmoDia))}</td>
+            </tr>`;
+          } else {
+            html += `<tr style="color:#94a3b8; background:#f8fafc;">
+              <td>${escapeHtml(f)}</td>
+              <td>-</td>
+              <td>Sin gestión</td>
+              <td>${o.jornada.labelNeta}</td>
+              <td>0</td>
+              <td>-</td>
+            </tr>`;
+          }
+        });
+      }
+      html += `</tbody></table>`;
+      container.innerHTML = html;
+    }
+
+    if (modal) modal.classList.add('open');
+  }
+
+  function cerrarModalProdOperador() {
+    const modal = document.getElementById('modal-prod-operador');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function exportarProdOperadorCSV() {
+    const nom = operadorProdModalActual ? normalizarTexto(operadorProdModalActual.nombre).replace(/[^A-Z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 35) : 'Operador';
+    const sufMes = tmoMesActual ? `_${tmoMesActual}` : '';
+    exportTableCSV('tbl-prod-operador-detalle', `Productividad_Diaria_${nom}${sufMes}.csv`);
+  }
+
+  function abrirModalProdCompleta() {
+    const modal = document.getElementById('modal-prod-completa');
+    const tituloEl = document.getElementById('modal-prod-full-titulo');
+    const labelMes = ultimosDatosProd.labelMes || (tmoMesActual === 'TODOS' ? 'Todos los meses' : formatearNombreMesKey(tmoMesActual));
+    if (tituloEl) {
+      tituloEl.textContent = `📊 ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR — ${labelMes.toUpperCase()}`;
+    }
+    if (modal) modal.classList.add('open');
+  }
+
+  function cerrarModalProdCompleta() {
+    const modal = document.getElementById('modal-prod-completa');
+    if (modal) modal.classList.remove('open');
+  }
+
+  function abrirTablaCompletaDesdeOperador() {
+    cerrarModalProdOperador();
+    abrirModalProdCompleta();
   }
 
   let mostrarTodosTop10 = false;
@@ -4069,8 +4278,8 @@
 
     if (tituloEl) {
       tituloEl.textContent = mostrarTodosTop10
-        ? `4. 🏆 RANKING COMPLETO DE OPERADORES (${scored.length}) — ${labelMes.toUpperCase()} (/100)`
-        : `4. 🏆 TOP 10 MEJORES OPERADORES — ${labelMes.toUpperCase()} (PUNTAJE INTEGRAL /100)`;
+        ? `3. 🏆 RANKING COMPLETO DE OPERADORES (${scored.length}) — ${labelMes.toUpperCase()} (/100)`
+        : `3. 🏆 TOP 10 MEJORES OPERADORES — ${labelMes.toUpperCase()} (PUNTAJE INTEGRAL /100)`;
     }
     if (subEl) {
       subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv}) · <b>Días 10%</b> (${maxDias} d)`;
