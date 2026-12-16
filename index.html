@@ -359,15 +359,15 @@
       padding: 5px 16px;
     }
 
-    /* 5 Tarjetas KPI */
+    /* 3 Tarjetas KPI */
     .kpi-strip {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       background: #e8eef5;
       border-bottom: 2px solid #1b365d;
       margin-bottom: 14px;
     }
-    @media (max-width: 900px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 700px) { .kpi-strip { grid-template-columns: 1fr; } }
     .kpi-item {
       padding: 10px 8px;
       text-align: center;
@@ -911,6 +911,43 @@
     #tbl-calidad-enviadas-op th[onclick]:hover {
       background: #166666;
     }
+    .top10-formula-bar {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .top10-rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 26px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 11.5px;
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+    .top10-rank-1 { background: #fef08a; color: #854d0e; border: 1px solid #eab308; }
+    .top10-rank-2 { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
+    .top10-rank-3 { background: #fed7aa; color: #9a3412; border: 1px solid #ea580c; }
+    .top10-score-pill {
+      display: inline-block;
+      min-width: 52px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .top10-score-alta { background: #dcfce7; color: #065f46; border: 1px solid #86efac; }
+    .top10-score-media { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .top10-score-baja { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .top10-desglose {
+      font-size: 11px;
+      color: #475569;
+      font-variant-numeric: tabular-nums;
+    }
   </style>
 </head>
 <body>
@@ -919,7 +956,7 @@
   <div class="nav-tabs">
     <div class="nav-buttons-wrap">
       <button id="btn-tab-calidad" class="nav-btn active-calidad" onclick="switchView('calidad')">📊 CALIDAD — TABLA DINÁMICA MATRICIAL LIMA</button>
-      <button id="btn-tab-tmo" class="nav-btn" onclick="switchView('tmo')">⏱️ TMO — REVISIÓN LLAMADAS CAT</button>
+      <button id="btn-tab-tmo" class="nav-btn" onclick="switchView('tmo')">⏱️ CAT INDICADORES</button>
       <span class="version-badge" title="Versión del dashboard">v2.0</span>
       <span id="fecha-hoy-badge" class="date-badge" title="Fecha actual"></span>
     </div>
@@ -1033,7 +1070,7 @@
         Conectado dinámicamente a la base de datos en la nube. Todos los indicadores, barras y gráficos se recalculan automáticamente.
       </div>
 
-      <!-- 5 KPIs SUPERIORES -->
+      <!-- 3 KPIs SUPERIORES -->
       <div class="kpi-strip">
         <div class="kpi-item">
           <div class="kpi-label">TOTAL LLAMADAS</div>
@@ -1046,14 +1083,6 @@
         <div class="kpi-item">
           <div class="kpi-label">TMO GLOBAL (MINUTOS)</div>
           <div class="kpi-val" id="kpi-tmo-min">0,00</div>
-        </div>
-        <div class="kpi-item">
-          <div class="kpi-label">TMO FORMATO MM:SS</div>
-          <div class="kpi-val" id="kpi-tmo-mmss">00:00</div>
-        </div>
-        <div class="kpi-item">
-          <div class="kpi-label">OPERADORES ACTIVOS</div>
-          <div class="kpi-val" id="kpi-operadores">0</div>
         </div>
       </div>
 
@@ -1082,29 +1111,19 @@
         </div>
       </div>
 
-      <!-- TABLAS SECUNDARIAS: SERVICIO, ORIGEN Y ANÁLISIS DIARIO DE PRODUCTIVIDAD -->
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top:16px;">
-        <div class="sub-card" style="margin-top:0;">
-          <div class="sub-card-head">
-            <strong style="color:#1b365d; font-size:13px;">2. DESGLOSE POR SERVICIO</strong>
-            <button class="btn-export" onclick="exportTableCSV('tbl-tmo-serv', 'TMO_Servicio.csv')">CSV</button>
-          </div>
-          <div class="table-container" style="max-height:260px;" id="container-tmo-serv"></div>
+      <!-- TABLAS SECUNDARIAS: SERVICIO, ANÁLISIS DIARIO DE PRODUCTIVIDAD Y TOP 10 -->
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <strong style="color:#1b365d; font-size:13px;">2. DESGLOSE POR SERVICIO</strong>
+          <button class="btn-export" onclick="exportTableCSV('tbl-tmo-serv', 'TMO_Servicio.csv')">CSV</button>
         </div>
-
-        <div class="sub-card" style="margin-top:0;">
-          <div class="sub-card-head">
-            <strong style="color:#1b365d; font-size:13px;">3. DESGLOSE POR ORIGEN</strong>
-            <button class="btn-export" onclick="exportTableCSV('tbl-tmo-orig', 'TMO_Origen.csv')">CSV</button>
-          </div>
-          <div class="table-container" style="max-height:260px;" id="container-tmo-orig"></div>
-        </div>
+        <div class="table-container" style="max-height:260px;" id="container-tmo-serv"></div>
       </div>
 
       <div class="sub-card">
         <div class="sub-card-head" style="flex-wrap:wrap; gap:8px;">
           <div>
-            <strong style="color:#1b365d; font-size:13.5px;">4. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (% GESTIONADO VS JORNADA NETA)</strong>
+            <strong style="color:#1b365d; font-size:13.5px;">3. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (% GESTIONADO VS JORNADA NETA)</strong>
             <div style="font-size:11px; color:#64748b; margin-top:2px;">
               Descuento aplicado: <b>45 min</b> de descanso diario (10h → 9h 15m · 8h → 7h 15m · 6h → 5h 15m). Pasa el mouse por cualquier porcentaje para ver horas gestionadas y llamadas.
             </div>
@@ -1131,6 +1150,22 @@
           </div>
         </div>
         <div class="table-container" style="max-height:480px;" id="container-tmo-diario"></div>
+      </div>
+
+      <div class="sub-card" id="card-top10-operadores">
+        <div class="sub-card-head" style="flex-wrap:wrap; gap:8px;">
+          <div>
+            <strong id="titulo-top10-operadores" style="color:#1b365d; font-size:13.5px;">4. 🏆 TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)</strong>
+            <div id="sub-top10-formula" class="top10-formula-bar">
+              Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> · <b>Días 10%</b>
+            </div>
+          </div>
+          <div class="prod-filters-bar">
+            <button type="button" id="btn-toggle-top10-all" class="btn-tmo-origen" onclick="toggleMostrarTodosTop10()">Ver todos</button>
+            <button class="btn-export" onclick="exportarTop10CSV()">CSV</button>
+          </div>
+        </div>
+        <div class="table-container" style="max-height:520px;" id="container-tmo-top10"></div>
       </div>
     </div>
   </div>
@@ -2177,6 +2212,7 @@
     });
 
     seleccionarMesCalidad(mesDestino);
+    if (rawTMO.length) renderTMOUI();
     e.target.value = '';
 
     const otrosMeses = Object.keys(calidadPorMes)
@@ -3487,8 +3523,6 @@
       document.getElementById('kpi-llamadas').innerText = '0';
       document.getElementById('kpi-tmo-seg').innerText = '0,0';
       document.getElementById('kpi-tmo-min').innerText = '0,00';
-      document.getElementById('kpi-tmo-mmss').innerText = '00:00';
-      document.getElementById('kpi-operadores').innerText = '0';
 
       const badgeOrigenEl = document.getElementById('tmo-resumen-origen-badge');
       if (badgeOrigenEl) { badgeOrigenEl.style.display = 'none'; badgeOrigenEl.textContent = ''; }
@@ -3508,8 +3542,9 @@
       if (miniKpisEl) miniKpisEl.innerHTML = '';
       document.getElementById('container-tmo-grafico').innerHTML = `<div style="text-align:center; padding:24px; color:#64748b; font-size:12px;">Sin llamadas en ${escapeHtml(labelMes)}.</div>`;
       document.getElementById('container-tmo-serv').innerHTML = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td style="text-align:left; font-weight:600;">GENERAL</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">ENTRANTES</td><td>0</td><td>0,0</td><td>00:00</td></tr><tr><td style="text-align:left; font-weight:600;">SALIENTES</td><td>0</td><td>0,0</td><td>00:00</td></tr></tbody></table>`;
-      document.getElementById('container-tmo-orig').innerHTML = `<table id="tbl-tmo-orig" class="excel-grid tmo-tbl"><thead><tr><th>Origen</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody><tr><td colspan="4" style="padding:14px; color:#64748b;">Sin llamadas en ${escapeHtml(labelMes)}.</td></tr></tbody></table>`;
       document.getElementById('container-tmo-diario').innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin registros diarios en ${escapeHtml(labelMes)}.</div>`;
+      const top10EmptyEl = document.getElementById('container-tmo-top10');
+      if (top10EmptyEl) top10EmptyEl.innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin datos para calcular el Top 10 en ${escapeHtml(labelMes)}.</div>`;
       return;
     }
     const servFilter = (document.getElementById('filter-servicio-tmo') || { value: 'TODOS' }).value;
@@ -3618,7 +3653,6 @@
     document.getElementById('kpi-llamadas').innerText = totalLlamadas.toLocaleString('es-PE');
     document.getElementById('kpi-tmo-seg').innerText = tmoGlobalSeg.toFixed(1).replace('.', ',');
     document.getElementById('kpi-tmo-min').innerText = tmoGlobalMin.toFixed(2).replace('.', ',');
-    document.getElementById('kpi-tmo-mmss').innerText = formatMMSS(Math.round(tmoGlobalSeg));
 
     let listaOps = Object.values(ops).map(o => {
       const diasActivos = Math.max(1, Object.keys(o.fechas).length);
@@ -3633,7 +3667,7 @@
       };
     });
 
-    document.getElementById('kpi-operadores').innerText = listaOps.length;
+    const listaOpsCompleta = listaOps.slice();
 
     if (search) {
       listaOps = listaOps.filter(o => o.usuario.includes(search) || o.nombre.toUpperCase().includes(search));
@@ -3780,7 +3814,7 @@
     }
     document.getElementById('container-tmo-grafico').innerHTML = htmlG;
 
-    // 2 y 3. DESGLOSES SERVICIO (GENERAL / ENTRANTES / SALIENTES) Y ORIGEN
+    // 2. DESGLOSE SERVICIO (GENERAL / ENTRANTES / SALIENTES)
     const itemsServOrigen = [desgloseOrigResumen.GENERAL, desgloseOrigResumen.ENTRANTES, desgloseOrigResumen.SALIENTES];
     let htmlS = `<table id="tbl-tmo-serv" class="excel-grid tmo-tbl"><thead><tr><th>Origen / Tipo</th><th>Llamadas</th><th>TMO (Seg)</th><th>TMO (mm:ss)</th></tr></thead><tbody>`;
     itemsServOrigen.forEach(it => {
@@ -3790,9 +3824,8 @@
     });
     htmlS += `</tbody></table>`;
     document.getElementById('container-tmo-serv').innerHTML = htmlS;
-    renderMiniTabla('container-tmo-orig', 'tbl-tmo-orig', 'Origen', Object.values(origMap));
 
-    // 4. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (%)
+    // 3. ANÁLISIS DIARIO DE PRODUCTIVIDAD POR OPERADOR (%)
     const fechasOrd = sortDDMMList(Array.from(fechasSet));
     const totDiaProd = {};
     fechasOrd.forEach(f => totDiaProd[f] = { seg: 0, disp: 0 });
@@ -3865,6 +3898,239 @@
     }
     htmlD += `</tbody></table>`;
     document.getElementById('container-tmo-diario').innerHTML = htmlD;
+
+    // 4. TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)
+    renderTop10Operadores(listaOpsCompleta, fechasOrd, search, labelMes);
+  }
+
+  let mostrarTodosTop10 = false;
+
+  function toggleMostrarTodosTop10() {
+    mostrarTodosTop10 = !mostrarTodosTop10;
+    renderTMOUI();
+  }
+
+  function exportarTop10CSV() {
+    const sufMes = tmoMesActual ? `_${tmoMesActual}` : '';
+    exportTableCSV('tbl-tmo-top10', `Top10_Mejores_Operadores${sufMes}.csv`);
+  }
+
+  function obtenerTokensNombre(s) {
+    const clean = normalizarTexto(s).replace(/[^A-Z0-9\s]/g, ' ').trim();
+    if (!clean) return [];
+    return Array.from(new Set(clean.split(/\s+/).filter(t => t.length >= 2)));
+  }
+
+  const _cacheMatPorNombreTMO = {};
+  function buscarMatriculaPorNombreTMO(nombreTMO) {
+    const key = normalizarTexto(nombreTMO);
+    if (!key) return '';
+    if (Object.prototype.hasOwnProperty.call(_cacheMatPorNombreTMO, key)) {
+      return _cacheMatPorNombreTMO[key];
+    }
+    const tTokens = obtenerTokensNombre(nombreTMO);
+    let bestMat = '';
+    let bestScore = 0;
+    Object.entries(DB_OPERADORES).forEach(([mat, nomDB]) => {
+      const cTokens = obtenerTokensNombre(nomDB);
+      const common = cTokens.filter(t => tTokens.includes(t)).length;
+      if (common >= 2) {
+        const score = (2 * common) / (cTokens.length + tTokens.length);
+        if (score > bestScore) {
+          bestScore = score;
+          bestMat = mat;
+        }
+      }
+    });
+    _cacheMatPorNombreTMO[key] = bestScore >= 0.5 ? bestMat : '';
+    return _cacheMatPorNombreTMO[key];
+  }
+
+  function renderTop10Operadores(listaOpsCompleta, fechasOrd, search, labelMes) {
+    const container = document.getElementById('container-tmo-top10');
+    const tituloEl = document.getElementById('titulo-top10-operadores');
+    const subEl = document.getElementById('sub-top10-formula');
+    const btnToggle = document.getElementById('btn-toggle-top10-all');
+    if (!container) return;
+
+    if (!listaOpsCompleta || !listaOpsCompleta.length) {
+      container.innerHTML = `<div style="padding:20px; text-align:center; color:#64748b; font-size:12px;">Sin datos para calcular el Top 10 en ${escapeHtml(labelMes)}.</div>`;
+      return;
+    }
+
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    const maxDias = Math.max(1, (fechasOrd || []).length);
+    const capLlam = Math.max(280, Math.round(maxDias * (280 / 9)));
+    const capEnv = Math.max(100, Math.round(maxDias * (100 / 9)));
+
+    // Recopilar Calidad LIMA (encuestas respondidas + enviadas) para el mes activo
+    const calMap = {};
+    const calRows = tmoMesActual === 'TODOS'
+      ? Object.values(calidadPorMes).reduce((acc, arr) => acc.concat(arr || []), [])
+      : (calidadPorMes[tmoMesActual] || []);
+
+    if (calRows.length) {
+      const keys = Object.keys(calRows[0] || {});
+      const colCentro = keys.find(k => normalizarTexto(k) === 'CENTRO') || keys[0];
+      const colMat = keys.find(k => normalizarTexto(k) === 'MATRICULA') || keys[28];
+      const colNota = obtenerColNotaCalidad(keys);
+      calRows.forEach(r => {
+        if (!r || r._META_CENTRO) return;
+        if (resolverCentroCalidad(r[colCentro]) !== 'LIMA') return;
+        const nota = colNota ? parsearNotaCalidad(r[colNota]) : null;
+        if (nota === null) return;
+        const mat = String(r[colMat] || '').trim().toUpperCase();
+        if (!mat || esOperadorRetirado(mat, '')) return;
+        if (!calMap[mat]) calMap[mat] = { sumNota: 0, resp: 0, respBuenas: 0, env: 0 };
+        calMap[mat].sumNota += nota;
+        calMap[mat].resp += 1;
+        if (nota >= 4.0) calMap[mat].respBuenas += 1;
+      });
+    }
+
+    const metaRows = tmoMesActual === 'TODOS'
+      ? Object.values(calidadMetaCentrosPorMes).reduce((acc, arr) => acc.concat(arr || []), [])
+      : (calidadMetaCentrosPorMes[tmoMesActual] || []);
+    let tieneDetalleEnv = false;
+    metaRows.forEach(m => {
+      if (!m || !m._META_CENTRO) return;
+      if (resolverCentroCalidad(m.CENTRO) !== 'LIMA') return;
+      if (m.OPS && typeof m.OPS === 'object') {
+        const entries = Object.entries(m.OPS);
+        if (entries.length > 0) tieneDetalleEnv = true;
+        entries.forEach(([matRaw, cntRaw]) => {
+          const mat = String(matRaw || '').trim().toUpperCase();
+          const cnt = Number(cntRaw) || 0;
+          if (!mat || cnt <= 0 || esOperadorRetirado(mat, '')) return;
+          if (!calMap[mat]) calMap[mat] = { sumNota: 0, resp: 0, respBuenas: 0, env: 0 };
+          calMap[mat].env += cnt;
+        });
+      }
+    });
+
+    const scored = listaOpsCompleta.map(o => {
+      const mat = buscarMatriculaPorNombreTMO(o.nombre);
+      const nomMostrar = (mat && DB_OPERADORES[mat]) ? DB_OPERADORES[mat] : o.nombre;
+      const cal = (mat && calMap[mat]) ? calMap[mat] : { sumNota: 0, resp: 0, respBuenas: 0, env: 0 };
+      const promSat = cal.resp > 0 ? (cal.sumNota / cal.resp) : null;
+
+      // Fórmula ponderada / 100:
+      // Prod 25% | Calidad 25% | Llamadas 20% | TMO 10% (óptimo 400–450 s) | Enc. Env. 10% | Días 10%
+      const ptsProd = 25 * clamp01(o.prodPct / 50);
+      let ptsCal = 10; // base neutra sin encuestas respondidas
+      if (cal.resp > 0) {
+        const ptsNota = 20 * clamp01((promSat - 1) / 4);
+        const ptsBono = promSat >= 4.0
+          ? (cal.respBuenas >= 3 ? 5 : (cal.respBuenas === 2 ? 4 : (cal.respBuenas === 1 ? 2.5 : 0)))
+          : 0;
+        ptsCal = ptsNota + ptsBono;
+      }
+      const ptsLlam = 20 * clamp01(o.llamadas / capLlam);
+      const distTmo = Math.max(0, 400 - o.tmo, o.tmo - 450);
+      const ptsTmo = 10 * clamp01(1 - distTmo / 300);
+      const ptsEnv = 10 * clamp01(cal.env / capEnv);
+      const ptsDias = 10 * clamp01(o.diasActivos / maxDias);
+      const total = ptsProd + ptsCal + ptsLlam + ptsTmo + ptsEnv + ptsDias;
+
+      return {
+        mat: mat || o.usuario,
+        usuario: o.usuario,
+        nombre: nomMostrar,
+        dias: o.diasActivos,
+        prodPct: o.prodPct,
+        promSat,
+        resp: cal.resp,
+        env: cal.env,
+        tmo: o.tmo,
+        llamadas: o.llamadas,
+        ptsProd,
+        ptsCal,
+        ptsLlam,
+        ptsTmo,
+        ptsEnv,
+        ptsDias,
+        total
+      };
+    });
+
+    scored.sort((a, b) => (b.total - a.total) || (b.ptsCal - a.ptsCal) || (b.ptsProd - a.ptsProd) || a.nombre.localeCompare(b.nombre));
+    scored.forEach((item, idx) => { item.rank = idx + 1; });
+
+    let visibles = scored;
+    if (search) {
+      visibles = scored.filter(o =>
+        o.mat.toUpperCase().includes(search)
+        || o.usuario.toUpperCase().includes(search)
+        || o.nombre.toUpperCase().includes(search)
+      );
+    } else if (!mostrarTodosTop10) {
+      visibles = scored.slice(0, 10);
+    }
+
+    if (tituloEl) {
+      tituloEl.textContent = mostrarTodosTop10
+        ? `4. 🏆 RANKING COMPLETO DE OPERADORES (${scored.length}) — ${labelMes.toUpperCase()} (/100)`
+        : `4. 🏆 TOP 10 MEJORES OPERADORES — ${labelMes.toUpperCase()} (PUNTAJE INTEGRAL /100)`;
+    }
+    if (subEl) {
+      subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv}) · <b>Días 10%</b> (${maxDias} d)`;
+    }
+    if (btnToggle) {
+      btnToggle.style.display = scored.length > 10 ? 'inline-block' : 'none';
+      btnToggle.classList.toggle('active', mostrarTodosTop10);
+      btnToggle.textContent = mostrarTodosTop10 ? 'Mostrar solo Top 10' : `Ver todos (${scored.length})`;
+    }
+
+    let html = `<table id="tbl-tmo-top10" class="excel-grid tmo-tbl"><thead><tr>
+      <th>#</th>
+      <th>Matrícula</th>
+      <th style="text-align:left;">Operador</th>
+      <th>Días</th>
+      <th>Prod. (%)</th>
+      <th>Calidad (Resp.)</th>
+      <th>Enc. Env.</th>
+      <th>TMO (mm:ss)</th>
+      <th>Llamadas</th>
+      <th>Desglose (P25 / C25 / L20 / T10 / E10 / D10)</th>
+      <th>Puntaje (/100)</th>
+    </tr></thead><tbody>`;
+
+    if (!visibles.length) {
+      html += `<tr><td colspan="11" style="padding:18px; color:#64748b;">No se encontraron operadores para este filtro.</td></tr>`;
+    } else {
+      visibles.forEach(o => {
+        const medal = o.rank === 1 ? '🥇 ' : (o.rank === 2 ? '🥈 ' : (o.rank === 3 ? '🥉 ' : ''));
+        const rankCls = o.rank <= 3 ? `top10-rank-${o.rank}` : '';
+        const colProd = getProdColor(o.prodPct);
+        const txtCal = o.promSat !== null
+          ? `${o.promSat.toFixed(2).replace('.', ',')} (${o.resp})`
+          : `Sin enc. (0)`;
+        const clsCal = o.promSat !== null
+          ? (o.promSat >= 4.5 ? 'celda-verde' : (o.promSat < 4.0 ? 'celda-naranja' : 'celda-amarilla'))
+          : '';
+        const txtEnv = tieneDetalleEnv ? o.env.toLocaleString('es-PE') : '-';
+        const tmoSecRound = Math.round(o.tmo);
+        const tmoOk = tmoSecRound >= 400 && tmoSecRound <= 450;
+        const scoreCls = o.total >= 80 ? 'top10-score-alta' : (o.total >= 70 ? 'top10-score-media' : 'top10-score-baja');
+        const desgloseTxt = `${o.ptsProd.toFixed(1).replace('.', ',')} / ${o.ptsCal.toFixed(1).replace('.', ',')} / ${o.ptsLlam.toFixed(1).replace('.', ',')} / ${o.ptsTmo.toFixed(1).replace('.', ',')} / ${o.ptsEnv.toFixed(1).replace('.', ',')} / ${o.ptsDias.toFixed(1).replace('.', ',')}`;
+
+        html += `<tr>
+          <td><span class="top10-rank-badge ${rankCls}">${medal}${o.rank}</span></td>
+          <td>${escapeHtml(o.mat)}</td>
+          <td style="text-align:left; font-weight:600;">${escapeHtml(o.nombre)}</td>
+          <td>${o.dias}</td>
+          <td class="${colProd.cls}">${o.prodPct.toFixed(1).replace('.', ',')}%</td>
+          <td class="${clsCal}" style="${!clsCal ? 'color:#64748b;' : ''}">${txtCal}</td>
+          <td style="font-weight:600;">${txtEnv}</td>
+          <td title="${tmoSecRound} seg${tmoOk ? ' (Rango óptimo 400–450 s)' : ''}" style="${tmoOk ? 'background:#dcfce7; color:#065f46; font-weight:700;' : ''}">${formatMMSS(tmoSecRound)} <span style="color:#64748b; font-size:10px;">(${tmoSecRound}s)</span></td>
+          <td style="font-weight:600;">${o.llamadas.toLocaleString('es-PE')}</td>
+          <td class="top10-desglose">${desgloseTxt}</td>
+          <td><span class="top10-score-pill ${scoreCls}">${o.total.toFixed(1).replace('.', ',')}</span></td>
+        </tr>`;
+      });
+    }
+    html += `</tbody></table>`;
+    container.innerHTML = html;
   }
 
   function renderMiniTabla(wrapId, tblId, labelCol, items) {
