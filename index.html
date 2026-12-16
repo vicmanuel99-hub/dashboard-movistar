@@ -1197,7 +1197,7 @@
           <div>
             <strong id="titulo-top10-operadores" style="color:#1b365d; font-size:13.5px;">3. 🏆 TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)</strong>
             <div id="sub-top10-formula" class="top10-formula-bar">
-              Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> (tope 600/mes) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> · <b>Días 10%</b>
+              Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> (tope 600/mes) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> (tope 200/mes + bono extra) · <b>Días 10%</b> (meta 23 d)
             </div>
           </div>
           <div class="prod-filters-bar">
@@ -4164,12 +4164,12 @@
     }
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
-    const maxDias = Math.max(1, (fechasOrd || []).length);
     const mesesActivosTMO = tmoMesActual === 'TODOS'
       ? Math.max(1, Object.keys(tmoPorMes).filter(mk => (tmoPorMes[mk] || []).length > 0).length)
       : 1;
     const capLlam = 600 * mesesActivosTMO;
-    const capEnv = Math.max(100, Math.round(maxDias * (100 / 9)));
+    const capEnv = 200 * mesesActivosTMO;
+    const capDias = 23 * mesesActivosTMO;
 
     // Recopilar Calidad LIMA (encuestas respondidas + enviadas) para el mes activo
     const calMap = {};
@@ -4234,11 +4234,20 @@
         ptsCal = ptsNota + ptsBono;
       }
       const ptsLlam = 20 * clamp01(o.llamadas / capLlam);
-      const distTmo = Math.max(0, 400 - o.tmo, o.tmo - 450);
-      const ptsTmo = 10 * clamp01(1 - distTmo / 300);
-      const ptsEnv = 10 * clamp01(cal.env / capEnv);
-      const ptsDias = 10 * clamp01(o.diasActivos / maxDias);
-      const total = ptsProd + ptsCal + ptsLlam + ptsTmo + ptsEnv + ptsDias;
+      // TMO 10%: óptimo 400–450 s; >450 s descuenta fuerte (0 pts en ≥650 s), <400 s descuenta suave
+      let ptsTmo = 10;
+      if (o.tmo > 450) {
+        ptsTmo = 10 * clamp01(1 - (o.tmo - 450) / 200);
+      } else if (o.tmo < 400) {
+        ptsTmo = 10 * clamp01(1 - (400 - o.tmo) / 500);
+      }
+      const ptsEnvBase = 10 * clamp01(cal.env / capEnv);
+      const ptsEnvExtra = cal.env > capEnv
+        ? Math.min(5, (cal.env - capEnv) / (20 * mesesActivosTMO))
+        : 0;
+      const ptsEnv = ptsEnvBase + ptsEnvExtra;
+      const ptsDias = 10 * clamp01(o.diasActivos / capDias);
+      const total = Math.min(100, ptsProd + ptsCal + ptsLlam + ptsTmo + ptsEnv + ptsDias);
 
       return {
         mat: mat || o.usuario,
@@ -4255,6 +4264,8 @@
         ptsCal,
         ptsLlam,
         ptsTmo,
+        ptsEnvBase,
+        ptsEnvExtra,
         ptsEnv,
         ptsDias,
         total
@@ -4281,7 +4292,7 @@
         : `3. 🏆 TOP 10 MEJORES OPERADORES — ${labelMes.toUpperCase()} (PUNTAJE INTEGRAL /100)`;
     }
     if (subEl) {
-      subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam.toLocaleString('es-PE')}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv.toLocaleString('es-PE')}) · <b>Días 10%</b> (${maxDias} d)`;
+      subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam.toLocaleString('es-PE')}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv.toLocaleString('es-PE')} + máx. +5 extra) · <b>Días 10%</b> (meta ${capDias} d)`;
     }
     if (btnToggle) {
       btnToggle.style.display = scored.length > 10 ? 'inline-block' : 'none';
@@ -4325,7 +4336,10 @@
         const tmoSubColor = tmoOk ? '#065f46' : (tmoCritico ? '#991b1b' : '#64748b');
         const tmoTitle = `${tmoSecRound} seg${tmoOk ? ' (Rango óptimo 400–450 s)' : (tmoCritico ? ' (Muy lejos de la meta: > 600 s)' : '')}`;
         const scoreCls = o.total >= 80 ? 'top10-score-alta' : (o.total >= 70 ? 'top10-score-media' : 'top10-score-baja');
-        const scoreTip = `Prod: ${o.ptsProd.toFixed(1).replace('.', ',')}/25 · Cal: ${o.ptsCal.toFixed(1).replace('.', ',')}/25 · Llam: ${o.ptsLlam.toFixed(1).replace('.', ',')}/20 · TMO: ${o.ptsTmo.toFixed(1).replace('.', ',')}/10 · Enc. Env: ${o.ptsEnv.toFixed(1).replace('.', ',')}/10 · Días: ${o.ptsDias.toFixed(1).replace('.', ',')}/10`;
+        const envTipTxt = o.ptsEnvExtra > 0
+          ? `${o.ptsEnvBase.toFixed(1).replace('.', ',')}/10 (+${o.ptsEnvExtra.toFixed(1).replace('.', ',')} extra)`
+          : `${o.ptsEnv.toFixed(1).replace('.', ',')}/10`;
+        const scoreTip = `Prod: ${o.ptsProd.toFixed(1).replace('.', ',')}/25 · Cal: ${o.ptsCal.toFixed(1).replace('.', ',')}/25 · Llam: ${o.ptsLlam.toFixed(1).replace('.', ',')}/20 · TMO: ${o.ptsTmo.toFixed(1).replace('.', ',')}/10 · Enc. Env: ${envTipTxt} · Días: ${o.ptsDias.toFixed(1).replace('.', ',')}/10`;
 
         html += `<tr>
           <td><span class="top10-rank-badge ${rankCls}">${medal}${o.rank}</span></td>
