@@ -988,11 +988,6 @@
     .top10-score-alta { background: #dcfce7; color: #065f46; border: 1px solid #86efac; }
     .top10-score-media { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .top10-score-baja { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .top10-desglose {
-      font-size: 11px;
-      color: #475569;
-      font-variant-numeric: tabular-nums;
-    }
     .modal-clave-card.modal-prod-op-card {
       width: 92vw;
       max-width: 780px;
@@ -1202,7 +1197,7 @@
           <div>
             <strong id="titulo-top10-operadores" style="color:#1b365d; font-size:13.5px;">3. 🏆 TOP 10 MEJORES OPERADORES — PUNTAJE INTEGRAL (/100)</strong>
             <div id="sub-top10-formula" class="top10-formula-bar">
-              Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> · <b>Días 10%</b>
+              Ponderación: <b>Prod. 25%</b> · <b>Calidad 25%</b> · <b>Llamadas 20%</b> (tope 600/mes) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Enviadas 10%</b> · <b>Días 10%</b>
             </div>
           </div>
           <div class="prod-filters-bar">
@@ -4170,7 +4165,10 @@
 
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const maxDias = Math.max(1, (fechasOrd || []).length);
-    const capLlam = Math.max(280, Math.round(maxDias * (280 / 9)));
+    const mesesActivosTMO = tmoMesActual === 'TODOS'
+      ? Math.max(1, Object.keys(tmoPorMes).filter(mk => (tmoPorMes[mk] || []).length > 0).length)
+      : 1;
+    const capLlam = 600 * mesesActivosTMO;
     const capEnv = Math.max(100, Math.round(maxDias * (100 / 9)));
 
     // Recopilar Calidad LIMA (encuestas respondidas + enviadas) para el mes activo
@@ -4283,7 +4281,7 @@
         : `3. 🏆 TOP 10 MEJORES OPERADORES — ${labelMes.toUpperCase()} (PUNTAJE INTEGRAL /100)`;
     }
     if (subEl) {
-      subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv}) · <b>Días 10%</b> (${maxDias} d)`;
+      subEl.innerHTML = `Ponderación: <b>Prod. 25%</b> (meta ≥50%) · <b>Calidad 25%</b> (nota + respaldo) · <b>Llamadas 20%</b> (tope ${capLlam.toLocaleString('es-PE')}) · <b>TMO 10%</b> (óptimo 400–450 s) · <b>Enc. Env. 10%</b> (tope ${capEnv.toLocaleString('es-PE')}) · <b>Días 10%</b> (${maxDias} d)`;
     }
     if (btnToggle) {
       btnToggle.style.display = scored.length > 10 ? 'inline-block' : 'none';
@@ -4301,12 +4299,11 @@
       <th>Enc. Env.</th>
       <th>TMO (mm:ss)</th>
       <th>Llamadas</th>
-      <th>Desglose (P25 / C25 / L20 / T10 / E10 / D10)</th>
       <th>Puntaje (/100)</th>
     </tr></thead><tbody>`;
 
     if (!visibles.length) {
-      html += `<tr><td colspan="11" style="padding:18px; color:#64748b;">No se encontraron operadores para este filtro.</td></tr>`;
+      html += `<tr><td colspan="10" style="padding:18px; color:#64748b;">No se encontraron operadores para este filtro.</td></tr>`;
     } else {
       visibles.forEach(o => {
         const medal = o.rank === 1 ? '🥇 ' : (o.rank === 2 ? '🥈 ' : (o.rank === 3 ? '🥉 ' : ''));
@@ -4321,8 +4318,14 @@
         const txtEnv = tieneDetalleEnv ? o.env.toLocaleString('es-PE') : '-';
         const tmoSecRound = Math.round(o.tmo);
         const tmoOk = tmoSecRound >= 400 && tmoSecRound <= 450;
+        const tmoCritico = tmoSecRound > 600;
+        const tmoStyle = tmoOk
+          ? 'background:#dcfce7; color:#065f46; font-weight:700;'
+          : (tmoCritico ? 'background:#fee2e2; color:#991b1b; font-weight:700;' : '');
+        const tmoSubColor = tmoOk ? '#065f46' : (tmoCritico ? '#991b1b' : '#64748b');
+        const tmoTitle = `${tmoSecRound} seg${tmoOk ? ' (Rango óptimo 400–450 s)' : (tmoCritico ? ' (Muy lejos de la meta: > 600 s)' : '')}`;
         const scoreCls = o.total >= 80 ? 'top10-score-alta' : (o.total >= 70 ? 'top10-score-media' : 'top10-score-baja');
-        const desgloseTxt = `${o.ptsProd.toFixed(1).replace('.', ',')} / ${o.ptsCal.toFixed(1).replace('.', ',')} / ${o.ptsLlam.toFixed(1).replace('.', ',')} / ${o.ptsTmo.toFixed(1).replace('.', ',')} / ${o.ptsEnv.toFixed(1).replace('.', ',')} / ${o.ptsDias.toFixed(1).replace('.', ',')}`;
+        const scoreTip = `Prod: ${o.ptsProd.toFixed(1).replace('.', ',')}/25 · Cal: ${o.ptsCal.toFixed(1).replace('.', ',')}/25 · Llam: ${o.ptsLlam.toFixed(1).replace('.', ',')}/20 · TMO: ${o.ptsTmo.toFixed(1).replace('.', ',')}/10 · Enc. Env: ${o.ptsEnv.toFixed(1).replace('.', ',')}/10 · Días: ${o.ptsDias.toFixed(1).replace('.', ',')}/10`;
 
         html += `<tr>
           <td><span class="top10-rank-badge ${rankCls}">${medal}${o.rank}</span></td>
@@ -4332,10 +4335,9 @@
           <td class="${colProd.cls}">${o.prodPct.toFixed(1).replace('.', ',')}%</td>
           <td class="${clsCal}" style="${!clsCal ? 'color:#64748b;' : ''}">${txtCal}</td>
           <td style="font-weight:600;">${txtEnv}</td>
-          <td title="${tmoSecRound} seg${tmoOk ? ' (Rango óptimo 400–450 s)' : ''}" style="${tmoOk ? 'background:#dcfce7; color:#065f46; font-weight:700;' : ''}">${formatMMSS(tmoSecRound)} <span style="color:#64748b; font-size:10px;">(${tmoSecRound}s)</span></td>
+          <td title="${tmoTitle}" style="${tmoStyle}">${formatMMSS(tmoSecRound)} <span style="color:${tmoSubColor}; font-size:10px;">(${tmoSecRound}s)</span></td>
           <td style="font-weight:600;">${o.llamadas.toLocaleString('es-PE')}</td>
-          <td class="top10-desglose">${desgloseTxt}</td>
-          <td><span class="top10-score-pill ${scoreCls}">${o.total.toFixed(1).replace('.', ',')}</span></td>
+          <td><span class="top10-score-pill ${scoreCls}" title="${scoreTip}">${o.total.toFixed(1).replace('.', ',')}</span></td>
         </tr>`;
       });
     }
