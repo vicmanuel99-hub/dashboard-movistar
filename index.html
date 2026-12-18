@@ -1610,7 +1610,7 @@
           <option value="Q3">📅 Q3 (Jul – Sep)</option>
           <option value="Q2">📅 Q2 (Abr – Jun)</option>
           <option value="Q1">📅 Q1 (Ene – Mar)</option>
-          <option value="M_11">📅 Diciembre</option>
+          <option value="M_11" selected>📅 Diciembre</option>
           <option value="M_10">📅 Noviembre</option>
           <option value="M_9">📅 Octubre</option>
           <option value="M_8">📅 Septiembre</option>
@@ -1734,8 +1734,8 @@
         <div class="fcr-card">
           <div class="fcr-card-head">
             <div>
-              <h3 class="fcr-card-title">MATRIZ COMPLETA DE FCR 24H POR AGENTE Y MES (ENE – DIC)</h3>
-              <div class="fcr-card-sub">Haz clic en cualquier agente para abrir su <b>Ficha Individual 360°</b> (curva vs. centro + mentor sugerido).</div>
+              <h3 id="fcr-matriz-titulo" class="fcr-card-title">MATRIZ DE FCR 24H POR AGENTE — DICIEMBRE</h3>
+              <div class="fcr-card-sub">Muestra únicamente el mes o periodo seleccionado arriba. Haz clic en cualquier agente para abrir su <b>Ficha Individual 360°</b>.</div>
             </div>
             <div class="filter-controls">
               <input type="text" id="fcr-search-agente" placeholder="🔍 Buscar agente o matrícula..." oninput="renderFCRAgentesMatriz()" style="min-width:200px;">
@@ -5559,6 +5559,7 @@
   let fcrOrigenDatos = 'base';
   let fcrSubViewActual = 'resumen';
   let fcrSortAgentes = { key: 'totPct', dir: 'desc' };
+  let fcrPeriodoInicializado = false;
 
   function normalizarCentroFCR(raw) {
     const u = String(raw || '').trim().toUpperCase();
@@ -5759,12 +5760,14 @@
       }
     }
 
-    // Seleccionar automáticamente el último mes con datos diarios para el calendario
-    if (Array.isArray(fcrData.dy) && fcrData.dy.length > 0) {
-      const lastDate = fcrData.dy[fcrData.dy.length - 1][1] || '';
-      const mm = parseInt(lastDate.slice(5, 7), 10) - 1;
+    // Seleccionar automáticamente el mes actual al cargar/recargar por primera vez
+    if (!fcrPeriodoInicializado) {
+      fcrPeriodoInicializado = true;
+      const mesActualIdx = new Date().getMonth();
+      const perSel = document.getElementById('fcr-filter-periodo');
+      if (perSel) perSel.value = `M_${mesActualIdx}`;
       const calSel = document.getElementById('fcr-cal-mes');
-      if (calSel && mm >= 0 && mm <= 11) calSel.value = String(mm);
+      if (calSel) calSel.value = String(mesActualIdx);
     }
 
     renderFCRUI();
@@ -6478,12 +6481,17 @@
     });
 
     const dir = fcrSortAgentes.dir === 'asc' ? 1 : -1;
-    const k = fcrSortAgentes.key;
+    let k = fcrSortAgentes.key;
+    if (k.startsWith('m_') && !mIdx.includes(parseInt(k.slice(2), 10))) {
+      k = 'totPct';
+      fcrSortAgentes = { key: 'totPct', dir: 'desc' };
+    }
     list.sort((x, y) => {
       if (k === 'nombre') return dir * x.a.nombre.localeCompare(y.a.nombre, 'es');
       if (k === 'mat') return dir * x.a.mat.localeCompare(y.a.mat);
       if (k === 'centro') return dir * x.a.centro.localeCompare(y.a.centro, 'es');
       if (k === 'totAt') return dir * (x.st.at - y.st.at);
+      if (k === 'totFcr') return dir * (x.st.fcr - y.st.fcr);
       if (k === 'totPct') return dir * ((x.st.pct || 0) - (y.st.pct || 0));
       if (k.startsWith('m_')) {
         const mi = parseInt(k.slice(2), 10);
@@ -6502,23 +6510,28 @@
   function renderFCRAgentesMatriz() {
     const container = document.getElementById('fcr-container-agentes-matriz');
     const statsEl = document.getElementById('fcr-agentes-stats');
+    const titleEl = document.getElementById('fcr-matriz-titulo');
     if (!container) return;
 
     const centro = fcrGetCentroFiltro();
     const showCenter = centro === 'TODOS';
     const mode = (document.getElementById('fcr-mode-celda') || {}).value || 'pct';
     const mIdx = fcrGetPeriodoIndices();
-    const mSet = new Set(mIdx);
+    const singleMonth = mIdx.length === 1;
     const items = obtenerAgentesFiltradosFCR();
 
-    // Calcular subtotales
+    if (titleEl) {
+      titleEl.textContent = `MATRIZ DE FCR 24H POR AGENTE — ${fcrGetPeriodoLabel().toUpperCase()}`;
+    }
+
+    // Calcular subtotales solo de los meses seleccionados
     const subAt = Array(12).fill(0), subFcr = Array(12).fill(0);
     let totAt = 0, totFcr = 0;
     items.forEach(({ a, st }) => {
       totAt += st.at; totFcr += st.fcr;
-      for (let m = 0; m < 12; m++) {
+      mIdx.forEach(m => {
         if (a.months[m]) { subAt[m] += a.months[m][0]; subFcr[m] += a.months[m][1]; }
-      }
+      });
     });
     const totPct = totAt > 0 ? (100 * totFcr) / totAt : null;
 
@@ -6527,52 +6540,70 @@
     }
 
     const arrow = k => fcrSortAgentes.key === k ? (fcrSortAgentes.dir === 'asc' ? ' ▲' : ' ▼') : '';
+    const extraColsHead = singleMonth
+      ? `<th class="fcr-sortable" onclick="setSortFCRAgentes('totAt')">Atendidas${arrow('totAt')}</th>
+         <th class="fcr-sortable" onclick="setSortFCRAgentes('totFcr')">FCR 24h${arrow('totFcr')}</th>
+         <th class="fcr-sortable" onclick="setSortFCRAgentes('totPct')">${FCR_MESES_LARGO[mIdx[0]]} (% FCR)${arrow('totPct')}</th>`
+      : `${mIdx.map(mi => `<th class="fcr-sortable" onclick="setSortFCRAgentes('m_${mi}')">${FCR_MESES_CORTO[mi]}${arrow('m_' + mi)}</th>`).join('')}
+         <th class="fcr-sortable" onclick="setSortFCRAgentes('totAt')">Atendidas${arrow('totAt')}</th>
+         <th class="fcr-sortable" onclick="setSortFCRAgentes('totPct')">% FCR${arrow('totPct')}</th>`;
+
+    const extraColsSub = singleMonth
+      ? `<td>${fcrFmtNum(totAt)}</td>
+         <td>${fcrFmtNum(totFcr)}</td>
+         <td class="${fcrBandClass(totPct)}">${fcrFmtPct(totPct, 2)}</td>`
+      : `${mIdx.map(mi => {
+          const p = subAt[mi] > 0 ? (100 * subFcr[mi]) / subAt[mi] : null;
+          const val = mode === 'vol'
+            ? (subAt[mi] ? fcrFmtNum(subAt[mi]) : '—')
+            : (mode === 'both' && subAt[mi] ? `${fcrFmtPct(p, 1)}<div style="font-size:10px; font-weight:400;">${fcrFmtNum(subAt[mi])}</div>` : fcrFmtPct(p, 1));
+          return `<td class="${mode === 'vol' ? '' : fcrBandClass(p)}">${val}</td>`;
+        }).join('')}
+         <td>${fcrFmtNum(totAt)}</td>
+         <td class="${fcrBandClass(totPct)}">${fcrFmtPct(totPct, 2)}</td>`;
+
+    const totalColSpan = (showCenter ? 3 : 2) + (singleMonth ? 3 : mIdx.length + 2);
+
     let html = `<table id="tbl-fcr-agentes-matriz" class="excel-grid fcr-tbl"><thead><tr>
       <th class="fcr-sticky-name fcr-sortable" onclick="setSortFCRAgentes('nombre')">Operador${arrow('nombre')}</th>
       <th class="fcr-sortable" onclick="setSortFCRAgentes('mat')">Matrícula${arrow('mat')}</th>
       ${showCenter ? `<th class="fcr-sortable" onclick="setSortFCRAgentes('centro')">Centro${arrow('centro')}</th>` : ''}
-      ${FCR_MESES_CORTO.map((m, i) => `<th class="fcr-sortable" style="${mSet.has(i) ? '' : 'opacity:0.55;'}" onclick="setSortFCRAgentes('m_${i}')">${m}${arrow('m_' + i)}</th>`).join('')}
-      <th class="fcr-sortable" onclick="setSortFCRAgentes('totAt')">Atendidas${arrow('totAt')}</th>
-      <th class="fcr-sortable" onclick="setSortFCRAgentes('totPct')">% FCR${arrow('totPct')}</th>
+      ${extraColsHead}
     </tr>
     <tr class="fcr-subtotal-tr">
       <td class="fcr-sticky-name">Media / Total selección (${items.length})</td>
       <td>—</td>
       ${showCenter ? '<td>Todos</td>' : ''}
-      ${FCR_MESES_CORTO.map((_, i) => {
-        const p = subAt[i] > 0 ? (100 * subFcr[i]) / subAt[i] : null;
-        const val = mode === 'vol'
-          ? (subAt[i] ? fcrFmtNum(subAt[i]) : '—')
-          : (mode === 'both' && subAt[i] ? `${fcrFmtPct(p, 1)}<div style="font-size:10px; font-weight:400;">${fcrFmtNum(subAt[i])}</div>` : fcrFmtPct(p, 1));
-        return `<td class="${mode === 'vol' ? '' : fcrBandClass(p)}" style="${mSet.has(i) ? '' : 'opacity:0.5;'}">${val}</td>`;
-      }).join('')}
-      <td>${fcrFmtNum(totAt)}</td>
-      <td class="${fcrBandClass(totPct)}">${fcrFmtPct(totPct, 2)}</td>
+      ${extraColsSub}
     </tr></thead><tbody>`;
 
     if (!items.length) {
-      html += `<tr><td colspan="${showCenter ? 17 : 16}" style="padding:20px; color:#64748b;">No hay operadores que coincidan con los filtros actuales.</td></tr>`;
+      html += `<tr><td colspan="${totalColSpan}" style="padding:20px; color:#64748b;">No hay operadores que coincidan con los filtros actuales.</td></tr>`;
     } else {
       items.forEach(({ a, st }) => {
-        const mCells = a.months.map((pair, i) => {
-          const dim = mSet.has(i) ? '' : 'opacity:0.42;';
-          if (!pair) return `<td style="color:#cbd5e1; ${dim}">—</td>`;
-          const p = a.pcts[i];
-          const tip = `${a.nombre} · ${FCR_MESES_LARGO[i]}: ${fcrFmtNum(pair[1])} / ${fcrFmtNum(pair[0])} (${fcrFmtPct(p, 2)})`;
-          if (mode === 'vol') return `<td style="${dim}" title="${escapeHtml(tip)}">${fcrFmtNum(pair[0])}</td>`;
-          if (mode === 'both') {
-            return `<td class="${fcrBandClass(p)}" style="line-height:1.15; ${dim}" title="${escapeHtml(tip)}"><div>${fcrFmtPct(p, 1)}</div><div style="font-size:10px; font-weight:400; opacity:0.8;">${fcrFmtNum(pair[0])}</div></td>`;
-          }
-          return `<td class="${fcrBandClass(p)}" style="${dim}" title="${escapeHtml(tip)}">${fcrFmtPct(p, 1)}</td>`;
-        }).join('');
+        const dataCells = singleMonth
+          ? `<td><b>${fcrFmtNum(st.at)}</b></td>
+             <td>${fcrFmtNum(st.fcr)}</td>
+             <td class="${fcrBandClass(st.pct)}" style="font-weight:800;" title="${fcrFmtNum(st.fcr)} / ${fcrFmtNum(st.at)}">${fcrFmtPct(st.pct, 2)}</td>`
+          : `${mIdx.map(mi => {
+              const pair = a.months[mi];
+              if (!pair) return `<td style="color:#cbd5e1;">—</td>`;
+              const p = a.pcts[mi];
+              const tip = `${a.nombre} · ${FCR_MESES_LARGO[mi]}: ${fcrFmtNum(pair[1])} / ${fcrFmtNum(pair[0])} (${fcrFmtPct(p, 2)})`;
+              if (mode === 'vol') return `<td title="${escapeHtml(tip)}">${fcrFmtNum(pair[0])}</td>`;
+              if (mode === 'both') {
+                return `<td class="${fcrBandClass(p)}" style="line-height:1.15;" title="${escapeHtml(tip)}"><div>${fcrFmtPct(p, 1)}</div><div style="font-size:10px; font-weight:400; opacity:0.8;">${fcrFmtNum(pair[0])}</div></td>`;
+              }
+              return `<td class="${fcrBandClass(p)}" title="${escapeHtml(tip)}">${fcrFmtPct(p, 1)}</td>`;
+            }).join('')}
+             <td><b>${fcrFmtNum(st.at)}</b></td>
+             <td class="${fcrBandClass(st.pct)}" style="font-weight:800;" title="${fcrFmtNum(st.fcr)} / ${fcrFmtNum(st.at)}">${fcrFmtPct(st.pct, 2)}</td>`;
 
         html += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${a.idx})">
           <td class="fcr-sticky-name" style="font-weight:700; color:#1e293b;">${escapeHtml(a.nombre)}</td>
           <td style="font-family:monospace; color:#475569;">${escapeHtml(a.mat)}</td>
           ${showCenter ? `<td>${fcrCenterPill(a.centro)}</td>` : ''}
-          ${mCells}
-          <td><b>${fcrFmtNum(st.at)}</b></td>
-          <td class="${fcrBandClass(st.pct)}" style="font-weight:800;" title="${fcrFmtNum(st.fcr)} / ${fcrFmtNum(st.at)}">${fcrFmtPct(st.pct, 2)}</td>
+          ${dataCells}
         </tr>`;
       });
     }
@@ -6583,28 +6614,44 @@
   function exportarFCRMatrizCSV() {
     const items = obtenerAgentesFiltradosFCR();
     const centro = fcrGetCentroFiltro();
+    const mIdx = fcrGetPeriodoIndices();
+    const perSlug = fcrGetPeriodoLabel().replace(/\s+/g, '_').replace(/[^\w\-áéíóúÁÉÍÓÚñÑ]/g, '');
     const sep = ';';
-    const headers = ['Centro', 'Matrícula', 'Operador', 'Cohorte', ...FCR_MESES_CORTO.map(m => `${m} %FCR`), ...FCR_MESES_CORTO.map(m => `${m} Atendidas`), 'Atendidas Periodo', 'FCR Periodo', '%FCR Periodo'];
+    const headers = mIdx.length === 1
+      ? ['Centro', 'Matrícula', 'Operador', 'Cohorte', `${FCR_MESES_LARGO[mIdx[0]]} Atendidas`, `${FCR_MESES_LARGO[mIdx[0]]} FCR`, `${FCR_MESES_LARGO[mIdx[0]]} %FCR`]
+      : ['Centro', 'Matrícula', 'Operador', 'Cohorte', ...mIdx.map(mi => `${FCR_MESES_CORTO[mi]} %FCR`), ...mIdx.map(mi => `${FCR_MESES_CORTO[mi]} Atendidas`), 'Atendidas Periodo', 'FCR Periodo', '%FCR Periodo'];
     const lines = [headers.join(sep)];
     items.forEach(({ a, st }) => {
-      const pCols = a.pcts.map(p => p === null ? '' : p.toFixed(2).replace('.', ',') + '%');
-      const vCols = a.months.map(m => m ? m[0] : '');
-      lines.push([
-        a.centro,
-        a.mat,
-        `"${a.nombre.replace(/"/g, '""')}"`,
-        `"${a.cohorte.label}"`,
-        ...pCols,
-        ...vCols,
-        st.at,
-        st.fcr,
-        st.pct !== null ? st.pct.toFixed(2).replace('.', ',') + '%' : ''
-      ].join(sep));
+      if (mIdx.length === 1) {
+        lines.push([
+          a.centro,
+          a.mat,
+          `"${a.nombre.replace(/"/g, '""')}"`,
+          `"${a.cohorte.label}"`,
+          st.at,
+          st.fcr,
+          st.pct !== null ? st.pct.toFixed(2).replace('.', ',') + '%' : ''
+        ].join(sep));
+      } else {
+        const pCols = mIdx.map(mi => a.pcts[mi] === null ? '' : a.pcts[mi].toFixed(2).replace('.', ',') + '%');
+        const vCols = mIdx.map(mi => a.months[mi] ? a.months[mi][0] : '');
+        lines.push([
+          a.centro,
+          a.mat,
+          `"${a.nombre.replace(/"/g, '""')}"`,
+          `"${a.cohorte.label}"`,
+          ...pCols,
+          ...vCols,
+          st.at,
+          st.fcr,
+          st.pct !== null ? st.pct.toFixed(2).replace('.', ',') + '%' : ''
+        ].join(sep));
+      }
     });
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = `FCR_24h_Agente_Mes_${centro}.csv`;
+    link.download = `FCR_24h_Agente_${centro}_${perSlug}.csv`;
     link.click();
   }
 
