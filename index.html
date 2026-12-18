@@ -1632,7 +1632,7 @@
     <div id="fcr-dashboard">
       <div class="fcr-header-box">
         <div>
-          <h2 id="fcr-banner-titulo">🎯 ANÁLISIS INTEGRAL FCR 24H — CENTROS, SERVICIOS, COHORTES Y OPERADORES</h2>
+          <h2 id="fcr-banner-titulo">🎯 FCR 24H — MATRIZ POR OPERADOR, CENTROS Y SERVICIOS</h2>
         </div>
         <div class="fcr-legend-inline" style="color:#ede9fe;">
           <span><span class="fcr-dot" style="background:#22c55e;"></span>&gt;85% Óptimo</span>
@@ -1646,20 +1646,54 @@
         <span id="fcr-clean-badge" style="font-weight:700;"></span>
       </div>
 
-      <!-- 6 KPIs EJECUTIVOS -->
+      <!-- KPIs EJECUTIVOS -->
       <div class="fcr-kpi-grid" id="fcr-kpi-grid"></div>
 
       <!-- SUB-NAVEGACIÓN DE VISTAS FCR -->
       <div class="fcr-subnav">
-        <button type="button" id="fcr-subbtn-resumen" class="fcr-subnav-btn active" onclick="switchFCRSubView('resumen')">📊 Resumen &amp; Centros</button>
-        <button type="button" id="fcr-subbtn-agentes" class="fcr-subnav-btn" onclick="switchFCRSubView('agentes')">📋 Matriz Agente × Mes</button>
-        <button type="button" id="fcr-subbtn-impacto" class="fcr-subnav-btn" onclick="switchFCRSubView('impacto')">🎯 Matriz de Impacto &amp; Coaching</button>
-        <button type="button" id="fcr-subbtn-alertas" class="fcr-subnav-btn" onclick="switchFCRSubView('alertas')">🚨 Bandas, Alertas &amp; Mejoras</button>
-        <button type="button" id="fcr-subbtn-cohortes" class="fcr-subnav-btn" onclick="switchFCRSubView('cohortes')">🎓 Cohortes &amp; Rotación</button>
+        <button type="button" id="fcr-subbtn-agentes" class="fcr-subnav-btn active" onclick="switchFCRSubView('agentes')">📋 Matriz Agente × Mes</button>
+        <button type="button" id="fcr-subbtn-resumen" class="fcr-subnav-btn" onclick="switchFCRSubView('resumen')">📊 Resumen &amp; Centros</button>
       </div>
 
-      <!-- SUB-VISTA 1: RESUMEN EJECUTIVO & CENTROS -->
-      <div id="fcr-pane-resumen" class="fcr-pane active">
+      <!-- SUB-VISTA 1: MATRIZ AGENTE × MES -->
+      <div id="fcr-pane-agentes" class="fcr-pane active">
+        <div class="fcr-card">
+          <div class="fcr-card-head">
+            <div>
+              <h3 id="fcr-matriz-titulo" class="fcr-card-title">MATRIZ DE FCR 24H POR AGENTE — DICIEMBRE</h3>
+              <div class="fcr-card-sub">Muestra únicamente el mes o periodo seleccionado arriba. Haz clic en cualquier agente para abrir su <b>Ficha Individual 360°</b>.</div>
+            </div>
+            <div class="filter-controls">
+              <input type="text" id="fcr-search-agente" placeholder="🔍 Buscar agente o matrícula..." oninput="renderFCRAgentesMatriz()" style="min-width:200px;">
+              <select id="fcr-filter-banda" onchange="renderFCRAgentesMatriz()">
+                <option value="ALL">Banda: Todas</option>
+                <option value="LOW">🔴 &lt;81%</option>
+                <option value="MIDLOW">🟠 81% – 83%</option>
+                <option value="MIDHIGH">🔵 83% – 85%</option>
+                <option value="HIGH">🟢 &gt;85%</option>
+              </select>
+              <select id="fcr-filter-vol" onchange="renderFCRAgentesMatriz()">
+                <option value="0">Volumen: Todos</option>
+                <option value="100">≥ 100 llam.</option>
+                <option value="500">≥ 500 llam.</option>
+                <option value="1000">≥ 1.000 llam.</option>
+                <option value="2000">≥ 2.000 llam.</option>
+              </select>
+              <select id="fcr-mode-celda" onchange="renderFCRAgentesMatriz()">
+                <option value="pct">Mostrar: % FCR</option>
+                <option value="both">Mostrar: % + Llam.</option>
+                <option value="vol">Mostrar: Llamadas</option>
+              </select>
+              <button type="button" class="btn-export" onclick="exportarFCRMatrizCSV()">Exportar CSV</button>
+            </div>
+          </div>
+          <div id="fcr-agentes-stats" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
+          <div class="table-container" style="max-height:660px;" id="fcr-container-agentes-matriz"></div>
+        </div>
+      </div>
+
+      <!-- SUB-VISTA 2: RESUMEN EJECUTIVO & CENTROS -->
+      <div id="fcr-pane-resumen" class="fcr-pane">
         <div id="fcr-insight-resumen" class="fcr-insight-banner"></div>
 
         <div class="fcr-card">
@@ -1726,164 +1760,6 @@
           </div>
           <div id="fcr-cal-resumen" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
           <div id="fcr-cal-grid" class="fcr-cal-grid"></div>
-        </div>
-      </div>
-
-      <!-- SUB-VISTA 2: MATRIZ COMPLETA AGENTE × MES -->
-      <div id="fcr-pane-agentes" class="fcr-pane">
-        <div class="fcr-card">
-          <div class="fcr-card-head">
-            <div>
-              <h3 id="fcr-matriz-titulo" class="fcr-card-title">MATRIZ DE FCR 24H POR AGENTE — DICIEMBRE</h3>
-              <div class="fcr-card-sub">Muestra únicamente el mes o periodo seleccionado arriba. Haz clic en cualquier agente para abrir su <b>Ficha Individual 360°</b>.</div>
-            </div>
-            <div class="filter-controls">
-              <input type="text" id="fcr-search-agente" placeholder="🔍 Buscar agente o matrícula..." oninput="renderFCRAgentesMatriz()" style="min-width:200px;">
-              <select id="fcr-filter-banda" onchange="renderFCRAgentesMatriz()">
-                <option value="ALL">Banda: Todas</option>
-                <option value="LOW">🔴 &lt;81%</option>
-                <option value="MIDLOW">🟠 81% – 83%</option>
-                <option value="MIDHIGH">🔵 83% – 85%</option>
-                <option value="HIGH">🟢 &gt;85%</option>
-              </select>
-              <select id="fcr-filter-vol" onchange="renderFCRAgentesMatriz()">
-                <option value="0">Volumen: Todos</option>
-                <option value="100">≥ 100 llam.</option>
-                <option value="500">≥ 500 llam.</option>
-                <option value="1000">≥ 1.000 llam.</option>
-                <option value="2000">≥ 2.000 llam.</option>
-              </select>
-              <select id="fcr-mode-celda" onchange="renderFCRAgentesMatriz()">
-                <option value="pct">Mostrar: % FCR</option>
-                <option value="both">Mostrar: % + Llam.</option>
-                <option value="vol">Mostrar: Llamadas</option>
-              </select>
-              <button type="button" class="btn-export" onclick="exportarFCRMatrizCSV()">Exportar CSV</button>
-            </div>
-          </div>
-          <div id="fcr-agentes-stats" style="font-size:12px; color:#475569; margin-bottom:8px;"></div>
-          <div class="table-container" style="max-height:660px;" id="fcr-container-agentes-matriz"></div>
-        </div>
-      </div>
-
-      <!-- SUB-VISTA 3: MATRIZ DE IMPACTO & COACHING -->
-      <div id="fcr-pane-impacto" class="fcr-pane">
-        <div class="fcr-card">
-          <div class="fcr-card-head">
-            <div>
-              <h3 class="fcr-card-title">CUADRANTE DE IMPACTO OPERATIVO: VOLUMEN ATENDIDO VS. % FCR 24H</h3>
-              <div class="fcr-card-sub">Cuadrante inferior derecho = máxima prioridad de coaching (alto volumen arrastrando el KPI). Haz clic en cualquier punto para abrir la ficha 360°.</div>
-            </div>
-            <div class="filter-controls">
-              <select id="fcr-scatter-minvol" onchange="renderFCRImpacto()">
-                <option value="50">Mostrar agentes ≥ 50 llam.</option>
-                <option value="200" selected>Mostrar agentes ≥ 200 llam.</option>
-                <option value="500">Mostrar agentes ≥ 500 llam.</option>
-                <option value="1000">Mostrar agentes ≥ 1.000 llam.</option>
-              </select>
-            </div>
-          </div>
-          <div class="fcr-svg-wrap" id="fcr-svg-scatter"></div>
-        </div>
-
-        <div class="fcr-grid-equal">
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title" style="color:#991b1b;">🎯 PRIORIDAD #1 DE COACHING (MÁS LLAMADAS RECUPERABLES)</h3>
-                <div class="fcr-card-sub">Ordenados por cuántas llamadas adicionales resolverían si subieran a la meta del 85%.</div>
-              </div>
-              <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-coaching', 'FCR_Prioridad_Coaching.csv')">CSV</button>
-            </div>
-            <div class="table-container" style="max-height:420px;" id="fcr-container-coaching"></div>
-          </div>
-
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title" style="color:#166534;">🏆 TOP REFERENTES / MENTORES (ALTO VOLUMEN + FCR &gt;85%)</h3>
-                <div class="fcr-card-sub">Operadores consistentes ideales para apadrinar a agentes en curva de aprendizaje o coaching.</div>
-              </div>
-              <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-mentores', 'FCR_Top_Mentores.csv')">CSV</button>
-            </div>
-            <div class="table-container" style="max-height:420px;" id="fcr-container-mentores"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SUB-VISTA 4: BANDAS, ALERTAS & MEJORAS -->
-      <div id="fcr-pane-alertas" class="fcr-pane">
-        <div class="fcr-card">
-          <div class="fcr-card-head">
-            <div>
-              <h3 class="fcr-card-title">DISTRIBUCIÓN MENSUAL DE OPERADORES POR BANDA FCR (100% APILADO)</h3>
-              <div class="fcr-card-sub">Visualiza la polarización de la plantilla: qué porcentaje de agentes supera el 85% frente a los que caen por debajo del 81%.</div>
-            </div>
-          </div>
-          <div class="fcr-svg-wrap" id="fcr-svg-bandas"></div>
-        </div>
-
-        <div class="fcr-grid-equal">
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title" style="color:#b91c1c;">🚨 RADAR DE ALERTAS — DESPLOMES RECIENTES</h3>
-                <div class="fcr-card-sub">Operadores que han caído ≥ 6 pp en su último bimestre activo frente a su promedio previo (o rinden &lt;72% recientemente).</div>
-              </div>
-              <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-alertas', 'FCR_Alertas_Desplomes.csv')">CSV</button>
-            </div>
-            <div class="table-container" style="max-height:400px;" id="fcr-container-alertas"></div>
-          </div>
-
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title" style="color:#15803d;">🚀 CASOS DE MEJORA NOTABLE (TURNAROUNDS)</h3>
-                <div class="fcr-card-sub">Operadores con mayor salto positivo de FCR entre su primer tramo del año y el cierre reciente.</div>
-              </div>
-              <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-mejoras', 'FCR_Casos_Mejora.csv')">CSV</button>
-            </div>
-            <div class="table-container" style="max-height:400px;" id="fcr-container-mejoras"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- SUB-VISTA 5: COHORTES DE ONBOARDING & ROTACIÓN -->
-      <div id="fcr-pane-cohortes" class="fcr-pane">
-        <div class="fcr-insight-banner" id="fcr-insight-cohortes"></div>
-
-        <div class="fcr-grid-2">
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title">CURVA DE MADUREZ POR PROMOCIÓN (MES 1, MES 2, MES 3... DESDE INGRESO)</h3>
-                <div class="fcr-card-sub">Compara qué tan rápido las olas de ingreso por bloque de matrícula alcanzan la meta del 85%.</div>
-              </div>
-            </div>
-            <div class="fcr-svg-wrap" id="fcr-svg-cohortes"></div>
-          </div>
-
-          <div class="fcr-card" style="margin-bottom:0;">
-            <div class="fcr-card-head">
-              <div>
-                <h3 class="fcr-card-title">RESUMEN POR COHORTE DE MATRÍCULA</h3>
-                <div class="fcr-card-sub">Agrupación automática por rango de matrícula y mes de primera actividad.</div>
-              </div>
-              <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-cohortes', 'FCR_Cohortes_Matricula.csv')">CSV</button>
-            </div>
-            <div class="table-container" style="max-height:330px;" id="fcr-container-cohortes"></div>
-          </div>
-        </div>
-
-        <div class="fcr-card" style="margin-top:12px;">
-          <div class="fcr-card-head">
-            <div>
-              <h3 class="fcr-card-title">📉 DETECTOR DE ROTACIÓN / INACTIVIDAD (AGENTES SIN ACTIVIDAD RECIENTE)</h3>
-              <div class="fcr-card-sub">Operadores que gestionaron llamadas en 2026 pero registran 0 llamadas en los últimos 2 meses del archivo (Nov–Dic).</div>
-            </div>
-            <button type="button" class="btn-export" onclick="exportTableCSV('tbl-fcr-rotacion', 'FCR_Rotacion_Inactivos.csv')">CSV</button>
-          </div>
-          <div class="table-container" style="max-height:340px;" id="fcr-container-rotacion"></div>
         </div>
       </div>
     </div>
@@ -5618,7 +5494,7 @@
   let fcrAgentsIndex = [];
   let fcrCloudFecha = '';
   let fcrOrigenDatos = 'base';
-  let fcrSubViewActual = 'resumen';
+  let fcrSubViewActual = 'agentes';
   let fcrSortAgentes = { key: 'totPct', dir: 'desc' };
   let fcrPeriodoInicializado = false;
 
@@ -6150,60 +6026,11 @@
   function renderFCRSubViewActual() {
     if (!fcrData) return;
     if (fcrSubViewActual === 'resumen') renderFCRResumen();
-    else if (fcrSubViewActual === 'agentes') renderFCRAgentesMatriz();
-    else if (fcrSubViewActual === 'impacto') renderFCRImpacto();
-    else if (fcrSubViewActual === 'alertas') renderFCRAlertas();
-    else if (fcrSubViewActual === 'cohortes') renderFCRCohortes();
+    else renderFCRAgentesMatriz();
   }
 
   // =====================================================================
-  // DETECTOR DE ALERTAS RECIENTES (REUTILIZADO EN KPIs Y SUB-VISTA ALERTAS)
-  // =====================================================================
-  function calcularAlertasYMejorasFCR(centroFiltro) {
-    const alertas = [];
-    const mejoras = [];
-    fcrAgentsIndex.forEach(a => {
-      if (centroFiltro !== 'TODOS' && a.centro !== centroFiltro) return;
-      const activos = [];
-      for (let m = 0; m < 12; m++) {
-        if (a.months[m] && a.months[m][0] > 0) activos.push({ m, at: a.months[m][0], fcr: a.months[m][1], pct: a.pcts[m] });
-      }
-      if (!activos.length) return;
-      const ultimos = activos.slice(-2);
-      const previos = activos.slice(0, -2);
-      const uAt = ultimos.reduce((s, x) => s + x.at, 0);
-      const uFcr = ultimos.reduce((s, x) => s + x.fcr, 0);
-      const uPct = uAt > 0 ? (100 * uFcr) / uAt : 0;
-      const lastM = activos[activos.length - 1];
-
-      if (previos.length >= 1) {
-        const pAt = previos.reduce((s, x) => s + x.at, 0);
-        const pFcr = previos.reduce((s, x) => s + x.fcr, 0);
-        const pPct = pAt > 0 ? (100 * pFcr) / pAt : 0;
-        const delta = uPct - pPct;
-
-        if ((delta <= -6 && uAt >= 15 && lastM.m >= 8) || (uPct < 72 && uAt >= 20 && lastM.m >= 9)) {
-          alertas.push({ agent: a, prevPct: pPct, recPct: uPct, delta, recAt: uAt, lastMes: FCR_MESES_CORTO[lastM.m] });
-        }
-        if (delta >= 6 && pAt >= 100 && uAt >= 80 && uPct >= 84) {
-          mejoras.push({ agent: a, prevPct: pPct, recPct: uPct, delta, recAt: uAt, lastMes: FCR_MESES_CORTO[lastM.m] });
-        }
-      } else if (uPct < 72 && uAt >= 25 && lastM.m >= 9) {
-        alertas.push({ agent: a, prevPct: null, recPct: uPct, delta: null, recAt: uAt, lastMes: FCR_MESES_CORTO[lastM.m] });
-      }
-    });
-
-    alertas.sort((x, y) => {
-      const dx = x.delta !== null ? x.delta : (x.recPct - 85);
-      const dy = y.delta !== null ? y.delta : (y.recPct - 85);
-      return dx - dy;
-    });
-    mejoras.sort((x, y) => y.delta - x.delta);
-    return { alertas, mejoras };
-  }
-
-  // =====================================================================
-  // 6 KPIs EJECUTIVOS
+  // 5 KPIs EJECUTIVOS
   // =====================================================================
   function renderFCRKPIs() {
     const centro = fcrGetCentroFiltro();
@@ -6257,7 +6084,6 @@
       brechaSub = `vs. líder ${mejorCentro} (${fcrFmtPct(mejorPct, 1)})`;
     }
 
-    const { alertas } = calcularAlertasYMejorasFCR(centro);
     const pctHigh = activos > 0 ? (100 * enHigh / activos) : 0;
     const pctLow = activos > 0 ? (100 * enLow / activos) : 0;
 
@@ -6272,25 +6098,20 @@
         <div class="fcr-kpi-val">${fcrFmtNum(totAt)}</div>
         <div class="fcr-kpi-sub"><b>${fcrFmtNum(totFcr)}</b> resueltas sin rellamada 24h</div>
       </div>
-      <div class="fcr-kpi-card clickable" onclick="switchFCRSubView('agentes')" title="Ver matriz completa de agentes">
+      <div class="fcr-kpi-card clickable" onclick="switchFCRSubView('agentes')" title="Ver matriz de agentes">
         <div class="fcr-kpi-label">OPERADORES ACTIVOS</div>
         <div class="fcr-kpi-val">${activos}</div>
         <div class="fcr-kpi-sub"><span style="color:#15803d; font-weight:700;">${fcrFmtPct(pctHigh, 0)} en &gt;85%</span> · <span style="color:#b91c1c; font-weight:700;">${fcrFmtPct(pctLow, 0)} en &lt;81%</span></div>
       </div>
-      <div class="fcr-kpi-card">
+      <div class="fcr-kpi-card clickable" onclick="switchFCRSubView('resumen')" title="Ver comparativa de centros">
         <div class="fcr-kpi-label">BRECHA VS. MEJOR CENTRO</div>
         <div class="fcr-kpi-val" style="color:${brechaVal.startsWith('-') ? '#b91c1c' : '#15803d'};">${brechaVal}</div>
         <div class="fcr-kpi-sub">${brechaSub}</div>
       </div>
-      <div class="fcr-kpi-card clickable" style="border-top-color:#d97706;" onclick="switchFCRSubView('impacto')" title="Ir a prioridad de coaching">
+      <div class="fcr-kpi-card" style="border-top-color:#d97706;">
         <div class="fcr-kpi-label">LLAMADAS RECUPERABLES</div>
         <div class="fcr-kpi-val" style="color:#b45309;">+${fcrFmtNum(recTotal)}</div>
         <div class="fcr-kpi-sub">Necesarias para llevar agentes &lt;85% a la meta</div>
-      </div>
-      <div class="fcr-kpi-card clickable" style="border-top-color:#dc2626;" onclick="switchFCRSubView('alertas')" title="Ver radar de desplomes">
-        <div class="fcr-kpi-label">ALERTAS CRÍTICAS</div>
-        <div class="fcr-kpi-val" style="color:#b91c1c;">${alertas.length}</div>
-        <div class="fcr-kpi-sub">Desplomes recientes (≥6 pp o &lt;72% FCR)</div>
       </div>
     `;
   }
@@ -6716,392 +6537,6 @@
     link.href = URL.createObjectURL(blob);
     link.download = `FCR_24h_Agente_${centro}_${perSlug}.csv`;
     link.click();
-  }
-
-  // =====================================================================
-  // SUB-VISTA 3: MATRIZ DE IMPACTO (SCATTER PLOT + COACHING + MENTORES)
-  // =====================================================================
-  function renderFCRImpacto() {
-    const centro = fcrGetCentroFiltro();
-    const mIdx = fcrGetPeriodoIndices();
-    const minVol = parseInt((document.getElementById('fcr-scatter-minvol') || {}).value, 10) || 200;
-
-    const pts = [];
-    fcrAgentsIndex.forEach(a => {
-      if (centro !== 'TODOS' && a.centro !== centro) return;
-      const st = calcularStatsAgenteEnPeriodo(a, mIdx);
-      if (st.at >= minVol) pts.push({ a, st });
-    });
-
-    // Scatter Plot SVG
-    const wrap = document.getElementById('fcr-svg-scatter');
-    if (wrap) {
-      if (!pts.length) {
-        wrap.innerHTML = '<div style="padding:20px; text-align:center; color:#64748b;">No hay agentes que superen el volumen mínimo seleccionado en este periodo.</div>';
-      } else {
-        const W = 940, H = 310, pL = 48, pR = 24, pT = 20, pB = 34;
-        const maxAt = Math.max(...pts.map(p => p.st.at), 500);
-        const volsSorted = pts.map(p => p.st.at).sort((x, y) => x - y);
-        const medAt = volsSorted[Math.floor(volsSorted.length / 2)] || (maxAt / 2);
-        const minY = Math.max(55, Math.min(70, Math.floor(Math.min(...pts.map(p => p.st.pct)) / 5) * 5));
-        const maxY = 95;
-        const xPos = v => pL + (v / maxAt) * (W - pL - pR);
-        const yPos = v => pT + ((maxY - Math.max(minY, Math.min(maxY, v))) / (maxY - minY)) * (H - pT - pB);
-
-        const xMed = xPos(medAt);
-        const y85 = yPos(85);
-        let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">`;
-        // Cuadrantes de fondo
-        svg += `<rect x="${xMed}" y="${y85}" width="${W - pR - xMed}" height="${H - pB - y85}" fill="#fef2f2" opacity="0.8"/>`;
-        svg += `<rect x="${xMed}" y="${pT}" width="${W - pR - xMed}" height="${y85 - pT}" fill="#f0fdf4" opacity="0.8"/>`;
-        svg += `<text x="${W - pR - 8}" y="${H - pB - 8}" text-anchor="end" font-size="11" font-weight="700" fill="#991b1b">🎯 PRIORIDAD #1 COACHING (Alto Vol. + &lt;85%)</text>`;
-        svg += `<text x="${W - pR - 8}" y="${pT + 14}" text-anchor="end" font-size="11" font-weight="700" fill="#166534">🏆 REFERENTES / MENTORES (Alto Vol. + &gt;85%)</text>`;
-        svg += `<text x="${pL + 8}" y="${H - pB - 8}" text-anchor="start" font-size="10.5" font-weight="600" fill="#92400e">⚠️ Rampa / Riesgo (Bajo Vol. + &lt;85%)</text>`;
-        svg += `<text x="${pL + 8}" y="${pT + 14}" text-anchor="start" font-size="10.5" font-weight="600" fill="#075985">✨ Eficientes (Bajo Vol. + &gt;85%)</text>`;
-
-        // Líneas de eje
-        for (let v = minY; v <= maxY; v += 5) {
-          const y = yPos(v);
-          const isMeta = v === 85;
-          svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${isMeta ? '#6d28d9' : '#e2e8f0'}" stroke-width="${isMeta ? 1.6 : 1}" ${isMeta ? 'stroke-dasharray="5,4"' : ''}/>`;
-          svg += `<text x="${pL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="${isMeta ? '#6d28d9' : '#64748b'}" font-weight="${isMeta ? '700' : '400'}">${v}%</text>`;
-        }
-        svg += `<line x1="${xMed}" y1="${pT}" x2="${xMed}" y2="${H - pB}" stroke="#94a3b8" stroke-dasharray="4,4"/>`;
-        svg += `<text x="${xMed}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#475569">Mediana: ${fcrFmtNum(medAt)} llam.</text>`;
-        svg += `<text x="${W - pR}" y="${H - 8}" text-anchor="end" font-size="10" fill="#64748b">${fcrFmtNum(maxAt)} llam.</text>`;
-        svg += `<text x="${pL}" y="${H - 8}" text-anchor="start" font-size="10" fill="#64748b">0 llam.</text>`;
-
-        // Puntos por operador
-        pts.forEach(({ a, st }) => {
-          const cx = xPos(st.at), cy = yPos(st.pct);
-          const col = fcrColorCentro(a.centro);
-          const tip = `<b>${escapeHtml(a.nombre)}</b> (${a.centro} · ${a.mat})<br>FCR 24h: <b>${fcrFmtPct(st.pct, 2)}</b><br>Atendidas: <b>${fcrFmtNum(st.at)}</b>${st.rec > 0 ? `<br>Recuperables a 85%: <b>+${fcrFmtNum(st.rec)}</b>` : ''}<br><i>Clic para abrir Ficha 360°</i>`;
-          svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${col}" fill-opacity="0.78" stroke="#ffffff" stroke-width="1.2" style="cursor:pointer;" onclick="abrirModalFCROperador(${a.idx})" onmouseenter="showFCRTip(event,'${tip.replace(/'/g, "\\'")}')" onmousemove="moveFCRTip(event)" onmouseleave="hideFCRTip()"/>`;
-        });
-        svg += `</svg>`;
-        wrap.innerHTML = svg;
-      }
-    }
-
-    // Tabla Top 20 Coaching (por llamadas recuperables)
-    const allInScope = [];
-    fcrAgentsIndex.forEach(a => {
-      if (centro !== 'TODOS' && a.centro !== centro) return;
-      const st = calcularStatsAgenteEnPeriodo(a, mIdx);
-      if (st.at > 0) allInScope.push({ a, st });
-    });
-
-    const coaching = allInScope.filter(x => x.st.rec > 0).sort((x, y) => y.st.rec - x.st.rec).slice(0, 20);
-    let hCoach = `<table id="tbl-fcr-coaching" class="excel-grid fcr-tbl"><thead><tr>
-      <th>#</th><th style="text-align:left;">Operador</th><th>Centro</th><th>Atendidas</th><th>% FCR</th><th>Llam. Recup. (a 85%)</th>
-    </tr></thead><tbody>`;
-    if (!coaching.length) {
-      hCoach += `<tr><td colspan="6" style="padding:14px; color:#15803d;">🎉 Todos los operadores en este filtro alcanzan la meta del 85%.</td></tr>`;
-    } else {
-      coaching.forEach(({ a, st }, i) => {
-        hCoach += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${a.idx})">
-          <td><b>${i + 1}</b></td>
-          <td style="text-align:left; font-weight:700;">${escapeHtml(a.nombre)} <span style="color:#64748b; font-weight:400; font-family:monospace;">(${a.mat})</span></td>
-          <td>${fcrCenterPill(a.centro)}</td>
-          <td>${fcrFmtNum(st.at)}</td>
-          <td class="${fcrBandClass(st.pct)}">${fcrFmtPct(st.pct, 2)}</td>
-          <td style="font-weight:800; color:#b91c1c;">+${fcrFmtNum(st.rec)}</td>
-        </tr>`;
-      });
-    }
-    hCoach += `</tbody></table>`;
-    document.getElementById('fcr-container-coaching').innerHTML = hCoach;
-
-    // Tabla Top 20 Mentores (alto volumen + >85%)
-    const volUmbralMentor = Math.max(150, Math.round(mIdx.length * 100));
-    const mentores = allInScope
-      .filter(x => x.st.pct >= 85 && x.st.at >= volUmbralMentor)
-      .sort((x, y) => (y.st.pct - x.st.pct) || (y.st.at - x.st.at))
-      .slice(0, 20);
-    let hMent = `<table id="tbl-fcr-mentores" class="excel-grid fcr-tbl"><thead><tr>
-      <th>#</th><th style="text-align:left;">Referente / Mentor</th><th>Centro</th><th>Atendidas</th><th>% FCR</th><th>Margen vs 85%</th>
-    </tr></thead><tbody>`;
-    if (!mentores.length) {
-      hMent += `<tr><td colspan="6" style="padding:14px; color:#64748b;">Sin referentes con ≥${fcrFmtNum(volUmbralMentor)} llamadas y ≥85% en este filtro.</td></tr>`;
-    } else {
-      mentores.forEach(({ a, st }, i) => {
-        const diff = st.pct - 85;
-        hMent += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${a.idx})">
-          <td><b>${i + 1}</b></td>
-          <td style="text-align:left; font-weight:700;">${escapeHtml(a.nombre)} <span style="color:#64748b; font-weight:400; font-family:monospace;">(${a.mat})</span></td>
-          <td>${fcrCenterPill(a.centro)}</td>
-          <td><b>${fcrFmtNum(st.at)}</b></td>
-          <td class="${fcrBandClass(st.pct)}">${fcrFmtPct(st.pct, 2)}</td>
-          <td style="font-weight:700; color:#15803d;">+${diff.toFixed(2).replace('.', ',')} pp</td>
-        </tr>`;
-      });
-    }
-    hMent += `</tbody></table>`;
-    document.getElementById('fcr-container-mentores').innerHTML = hMent;
-  }
-
-  // =====================================================================
-  // SUB-VISTA 4: BANDAS APILADAS, RADAR DE ALERTAS Y MEJORAS
-  // =====================================================================
-  function renderFCRAlertas() {
-    const centro = fcrGetCentroFiltro();
-
-    // 1. Gráfico 100% Apilado por Banda (Ene–Dic)
-    const wrap = document.getElementById('fcr-svg-bandas');
-    if (wrap) {
-      const statsMes = FCR_MESES_CORTO.map((lbl, m) => {
-        let low = 0, midL = 0, midH = 0, high = 0;
-        fcrAgentsIndex.forEach(a => {
-          if (centro !== 'TODOS' && a.centro !== centro) return;
-          const p = a.pcts[m];
-          if (p === null) return;
-          if (p > 85) high++;
-          else if (p >= 83) midH++;
-          else if (p >= 81) midL++;
-          else low++;
-        });
-        const tot = low + midL + midH + high;
-        return { lbl, m, low, midL, midH, high, tot };
-      });
-
-      const W = 900, H = 240, pL = 40, pR = 16, pT = 18, pB = 34;
-      const plotW = W - pL - pR, plotH = H - pT - pB;
-      const barW = Math.floor(plotW / 12) - 16;
-
-      let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">`;
-      [0, 25, 50, 75, 100].forEach(pct => {
-        const y = pT + ((100 - pct) / 100) * plotH;
-        svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
-        svg += `<text x="${pL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">${pct}%</text>`;
-      });
-
-      statsMes.forEach((s, idx) => {
-        const x = pL + idx * (plotW / 12) + 8;
-        if (s.tot > 0) {
-          const segs = [
-            { k: '>85%', n: s.high, col: '#22c55e' },
-            { k: '83–85%', n: s.midH, col: '#38bdf8' },
-            { k: '81–83%', n: s.midL, col: '#f59e0b' },
-            { k: '<81%', n: s.low, col: '#ef4444' }
-          ];
-          let yCur = pT;
-          segs.forEach(seg => {
-            const pct = (100 * seg.n) / s.tot;
-            const h = (pct / 100) * plotH;
-            if (h > 0.5) {
-              const tip = `<b>${FCR_MESES_LARGO[s.m]} (${centro === 'TODOS' ? 'Todos' : centro})</b><br>Banda <b>${seg.k}</b>: ${seg.n} agentes (${pct.toFixed(1).replace('.', ',')}%)<br>Total activos: ${s.tot}`;
-              svg += `<rect x="${x.toFixed(1)}" y="${yCur.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" fill="${seg.col}" style="cursor:pointer;" onmouseenter="showFCRTip(event,'${tip.replace(/'/g, "\\'")}')" onmousemove="moveFCRTip(event)" onmouseleave="hideFCRTip()"/>`;
-              if (h >= 16) {
-                svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${(yCur + h / 2 + 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff" pointer-events="none">${Math.round(pct)}%</text>`;
-              }
-              yCur += h;
-            }
-          });
-        }
-        svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">${s.lbl}</text>`;
-        svg += `<text x="${(x + barW / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="9" fill="#64748b">n=${s.tot}</text>`;
-      });
-      svg += `</svg>`;
-      wrap.innerHTML = svg;
-    }
-
-    // 2. Tablas Alertas y Mejoras
-    const { alertas, mejoras } = calcularAlertasYMejorasFCR(centro);
-
-    let hAl = `<table id="tbl-fcr-alertas" class="excel-grid fcr-tbl"><thead><tr>
-      <th style="text-align:left;">Operador</th><th>Centro</th><th>FCR Previo</th><th>Último Bimestre</th><th>Variación</th><th>Últ. Mes</th>
-    </tr></thead><tbody>`;
-    if (!alertas.length) {
-      hAl += `<tr><td colspan="6" style="padding:14px; color:#15803d;">✅ Sin alertas críticas de desplome para este centro.</td></tr>`;
-    } else {
-      alertas.slice(0, 25).forEach(x => {
-        const dTxt = x.delta !== null ? `${x.delta.toFixed(1).replace('.', ',')} pp` : 'Nuevo <72%';
-        hAl += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${x.agent.idx})">
-          <td style="text-align:left; font-weight:700;">${escapeHtml(x.agent.nombre)} <span style="color:#64748b; font-weight:400; font-family:monospace;">(${x.agent.mat})</span></td>
-          <td>${fcrCenterPill(x.agent.centro)}</td>
-          <td>${x.prevPct !== null ? fcrFmtPct(x.prevPct, 1) : '—'}</td>
-          <td class="${fcrBandClass(x.recPct)}">${fcrFmtPct(x.recPct, 1)} <span style="font-size:10px; font-weight:400;">(${fcrFmtNum(x.recAt)})</span></td>
-          <td style="font-weight:800; color:#b91c1c;">${dTxt}</td>
-          <td>${x.lastMes}</td>
-        </tr>`;
-      });
-    }
-    hAl += `</tbody></table>`;
-    document.getElementById('fcr-container-alertas').innerHTML = hAl;
-
-    let hMej = `<table id="tbl-fcr-mejoras" class="excel-grid fcr-tbl"><thead><tr>
-      <th style="text-align:left;">Operador</th><th>Centro</th><th>FCR Inicial</th><th>Último Bimestre</th><th>Salto</th><th>Últ. Mes</th>
-    </tr></thead><tbody>`;
-    if (!mejoras.length) {
-      hMej += `<tr><td colspan="6" style="padding:14px; color:#64748b;">Sin saltos ≥ +6 pp con volumen suficiente para este centro.</td></tr>`;
-    } else {
-      mejoras.slice(0, 25).forEach(x => {
-        hMej += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${x.agent.idx})">
-          <td style="text-align:left; font-weight:700;">${escapeHtml(x.agent.nombre)} <span style="color:#64748b; font-weight:400; font-family:monospace;">(${x.agent.mat})</span></td>
-          <td>${fcrCenterPill(x.agent.centro)}</td>
-          <td class="${fcrBandClass(x.prevPct)}">${fcrFmtPct(x.prevPct, 1)}</td>
-          <td class="${fcrBandClass(x.recPct)}">${fcrFmtPct(x.recPct, 1)} <span style="font-size:10px; font-weight:400;">(${fcrFmtNum(x.recAt)})</span></td>
-          <td style="font-weight:800; color:#15803d;">+${x.delta.toFixed(1).replace('.', ',')} pp</td>
-          <td>${x.lastMes}</td>
-        </tr>`;
-      });
-    }
-    hMej += `</tbody></table>`;
-    document.getElementById('fcr-container-mejoras').innerHTML = hMej;
-  }
-
-  // =====================================================================
-  // SUB-VISTA 5: COHORTES DE ONBOARDING (MATRÍCULA) Y ROTACIÓN
-  // =====================================================================
-  function renderFCRCohortes() {
-    const centro = fcrGetCentroFiltro();
-    const cohortMap = {};
-    const inactivos = [];
-
-    fcrAgentsIndex.forEach(a => {
-      if (centro !== 'TODOS' && a.centro !== centro) return;
-      const cid = a.cohorte.id + '|' + a.cohorte.label;
-      if (!cohortMap[cid]) {
-        cohortMap[cid] = {
-          id: a.cohorte.id,
-          label: a.cohorte.label,
-          order: a.cohorte.order,
-          agentes: 0,
-          activosRecientes: 0,
-          at: 0,
-          fcr: 0,
-          tenAt: Array(12).fill(0),
-          tenFcr: Array(12).fill(0)
-        };
-      }
-      const c = cohortMap[cid];
-      c.agentes++;
-      c.at += a.totAt;
-      c.fcr += a.totFcr;
-      if (a.lastMonth >= 10) c.activosRecientes++;
-      else inactivos.push(a);
-
-      // Curva por antigüedad (Mes 1, Mes 2... desde primer mes activo)
-      if (a.firstMonth >= 0) {
-        let tenure = 0;
-        for (let m = a.firstMonth; m < 12; m++) {
-          if (a.months[m] && a.months[m][0] > 0) {
-            c.tenAt[tenure] += a.months[m][0];
-            c.tenFcr[tenure] += a.months[m][1];
-            tenure++;
-          }
-        }
-      }
-    });
-
-    const cohortes = Object.values(cohortMap).sort((x, y) => x.order - y.order || x.label.localeCompare(y.label));
-
-    // Insight cohortes
-    const insEl = document.getElementById('fcr-insight-cohortes');
-    if (insEl) {
-      const totAg = cohortes.reduce((s, c) => s + c.agentes, 0);
-      const totAct = cohortes.reduce((s, c) => s + c.activosRecientes, 0);
-      const retPct = totAg > 0 ? (100 * totAct / totAg) : 0;
-      insEl.innerHTML = `🎓 <b>Análisis de Madurez y Permanencia (${centro === 'TODOS' ? 'Todos los Centros' : centro}):</b> De <b>${totAg}</b> operadores con actividad en 2026, <b>${totAct}</b> siguen activos en Nov–Dic (retención operativa: <b>${fcrFmtPct(retPct, 1)}</b>) y <b>${inactivos.length}</b> no registran llamadas en el último bimestre.`;
-    }
-
-    // Tabla cohortes
-    let hC = `<table id="tbl-fcr-cohortes" class="excel-grid fcr-tbl"><thead><tr>
-      <th style="text-align:left;">Cohorte / Promoción</th><th>Agentes</th><th>Activos Nov–Dic</th><th>Atendidas</th><th>Mes 1</th><th>Total %FCR</th>
-    </tr></thead><tbody>`;
-    cohortes.forEach(c => {
-      const pTot = c.at > 0 ? (100 * c.fcr) / c.at : null;
-      const pM1 = c.tenAt[0] > 0 ? (100 * c.tenFcr[0]) / c.tenAt[0] : null;
-      hC += `<tr>
-        <td style="text-align:left; font-weight:700;">${escapeHtml(c.label)}</td>
-        <td><b>${c.agentes}</b></td>
-        <td>${c.activosRecientes} <span style="font-size:10px; color:#64748b;">(${Math.round(100 * c.activosRecientes / Math.max(1, c.agentes))}%)</span></td>
-        <td>${fcrFmtNum(c.at)}</td>
-        <td class="${fcrBandClass(pM1)}">${fcrFmtPct(pM1, 1)}</td>
-        <td class="${fcrBandClass(pTot)}" style="font-weight:800;">${fcrFmtPct(pTot, 2)}</td>
-      </tr>`;
-    });
-    hC += `</tbody></table>`;
-    document.getElementById('fcr-container-cohortes').innerHTML = hC;
-
-    // SVG Curva de Madurez (Olas de Lima + Veteranos)
-    const wrap = document.getElementById('fcr-svg-cohortes');
-    if (wrap) {
-      const palette = ['#16a34a', '#2563eb', '#7c3aed', '#d97706', '#dc2626', '#db2777', '#0891b2', '#475569'];
-      const W = 640, H = 260, pL = 42, pR = 16, pT = 18, pB = 52;
-      const maxTen = 8;
-      const minY = 60, maxY = 92;
-      const xPos = t => pL + (t / (maxTen - 1)) * (W - pL - pR);
-      const yPos = v => pT + ((maxY - Math.max(minY, Math.min(maxY, v))) / (maxY - minY)) * (H - pT - pB);
-
-      let svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">`;
-      [60, 65, 70, 75, 80, 85, 90].forEach(v => {
-        const y = yPos(v);
-        const isM = v === 85;
-        svg += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="${isM ? '#6d28d9' : '#e2e8f0'}" stroke-width="${isM ? 1.5 : 1}" ${isM ? 'stroke-dasharray="5,4"' : ''}/>`;
-        svg += `<text x="${pL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="${isM ? '#6d28d9' : '#64748b'}">${v}%</text>`;
-      });
-      for (let t = 0; t < maxTen; t++) {
-        svg += `<text x="${xPos(t)}" y="${H - 34}" text-anchor="middle" font-size="10" fill="#475569">Mes ${t + 1}</text>`;
-      }
-
-      const legendItems = [];
-      cohortes.slice(0, 7).forEach((c, ci) => {
-        const col = palette[ci % palette.length];
-        legendItems.push({ label: c.label.split('(')[0].trim(), col });
-        const pts = [];
-        for (let t = 0; t < maxTen; t++) {
-          if (c.tenAt[t] >= 20) {
-            const p = (100 * c.tenFcr[t]) / c.tenAt[t];
-            pts.push({ t, x: xPos(t), y: yPos(p), p, at: c.tenAt[t] });
-          }
-        }
-        if (pts.length > 1) {
-          const dAttr = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
-          svg += `<path d="${dAttr}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
-        }
-        pts.forEach(pt => {
-          const tip = `<b>${escapeHtml(c.label)}</b><br>Mes activo #${pt.t + 1}: <b>${fcrFmtPct(pt.p, 2)}</b><br>Volumen: ${fcrFmtNum(pt.at)} llam.`;
-          svg += `<circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4" fill="${col}" stroke="#fff" stroke-width="1.2" style="cursor:pointer;" onmouseenter="showFCRTip(event,'${tip.replace(/'/g, "\\'")}')" onmousemove="moveFCRTip(event)" onmouseleave="hideFCRTip()"/>`;
-        });
-      });
-
-      // Leyenda inferior SVG
-      let lx = pL;
-      legendItems.forEach((it, idx) => {
-        const row = Math.floor(idx / 4);
-        if (idx % 4 === 0) lx = pL;
-        const ly = H - 17 + row * 13;
-        svg += `<circle cx="${lx}" cy="${ly - 3}" r="4" fill="${it.col}"/><text x="${lx + 7}" y="${ly}" font-size="9.5" fill="#334155">${escapeHtml(it.label)}</text>`;
-        lx += 148;
-      });
-      svg += `</svg>`;
-      wrap.innerHTML = svg;
-    }
-
-    // Tabla rotación / inactivos
-    inactivos.sort((a, b) => b.totAt - a.totAt);
-    let hR = `<table id="tbl-fcr-rotacion" class="excel-grid fcr-tbl"><thead><tr>
-      <th style="text-align:left;">Operador sin actividad en Nov–Dic</th><th>Matrícula</th><th>Centro</th><th>Cohorte</th><th>Meses Activos</th><th>Último Mes</th><th>Atendidas</th><th>% FCR</th>
-    </tr></thead><tbody>`;
-    if (!inactivos.length) {
-      hR += `<tr><td colspan="8" style="padding:14px; color:#15803d;">✅ Todos los operadores del centro mantienen actividad reciente.</td></tr>`;
-    } else {
-      inactivos.forEach(a => {
-        hR += `<tr class="fcr-row-click" onclick="abrirModalFCROperador(${a.idx})">
-          <td style="text-align:left; font-weight:700;">${escapeHtml(a.nombre)}</td>
-          <td style="font-family:monospace;">${escapeHtml(a.mat)}</td>
-          <td>${fcrCenterPill(a.centro)}</td>
-          <td style="font-size:11px; color:#475569;">${escapeHtml(a.cohorte.label)}</td>
-          <td>${a.activeMonths}</td>
-          <td><b>${a.lastMonth >= 0 ? FCR_MESES_LARGO[a.lastMonth] : '—'}</b></td>
-          <td>${fcrFmtNum(a.totAt)}</td>
-          <td class="${fcrBandClass(a.totPct)}">${fcrFmtPct(a.totPct, 2)}</td>
-        </tr>`;
-      });
-    }
-    hR += `</tbody></table>`;
-    document.getElementById('fcr-container-rotacion').innerHTML = hR;
   }
 
   // =====================================================================
