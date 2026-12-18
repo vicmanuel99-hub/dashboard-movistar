@@ -1599,8 +1599,8 @@
       </div>
       <div class="filter-controls">
         <select id="fcr-filter-centro" class="select-fcr-accent" onchange="onFCRGlobalFilterChange()" title="Filtrar vista global FCR por centro">
+          <option value="Lima" selected>📍 Lima</option>
           <option value="TODOS">🏢 Todos los Centros</option>
-          <option value="Lima">📍 Lima</option>
           <option value="Sarria">📍 Sarria</option>
           <option value="Xativa">📍 Xativa</option>
         </select>
@@ -2485,7 +2485,7 @@
 
   function agruparCalidadPorMes(rows, refIsoFecha, fallbackMesKey) {
     const grupos = {};
-    const filasEncuesta = Array.isArray(rows) ? rows.filter(r => r && !r._META_CENTRO) : [];
+    const filasEncuesta = Array.isArray(rows) ? rows.filter(r => r && !r._META_CENTRO && !r._FCR_STORE) : [];
     if (!filasEncuesta.length) return grupos;
     const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
     const keys = Object.keys(filasEncuesta[0] || {});
@@ -2608,6 +2608,13 @@
         }
       }
     });
+    if (fcrData && Array.isArray(fcrData.ag) && fcrData.ag.length > 0 && fcrOrigenDatos === 'nube') {
+      todos.push({
+        _FCR_STORE: true,
+        fecha: fcrCloudFecha || new Date().toISOString(),
+        data: fcrData
+      });
+    }
     return todos;
   }
 
@@ -2641,14 +2648,26 @@
       const resp = await fetch(API_URL);
       const data = await resp.json();
 
+      // Extraer posible registro FCR almacenado de forma segura dentro del canal Calidad
+      let fcrRecordEnNube = null;
+      const calidadRawCloud = (data.calidad && Array.isArray(data.calidad.datos)) ? data.calidad.datos : [];
+      const calidadLimpiaCloud = [];
+      calidadRawCloud.forEach(r => {
+        if (r && r._FCR_STORE && r.data && Array.isArray(r.data.ag) && r.data.ag.length > 0) {
+          fcrRecordEnNube = r;
+        } else if (r) {
+          calidadLimpiaCloud.push(r);
+        }
+      });
+
       // Cargar Calidad si existe en la nube (agrupada por historial mensual)
       calidadCargadaDeNube = true;
       tmoCargadaDeNube = true;
       calidadMesesModificados.clear();
-      if (data.calidad && Array.isArray(data.calidad.datos) && data.calidad.datos.length > 0) {
+      if (calidadLimpiaCloud.length > 0) {
         calidadCloudFecha = data.calidad.fecha || '';
-        calidadPorMes = agruparCalidadPorMes(data.calidad.datos, calidadCloudFecha);
-        calidadMetaCentrosPorMes = agruparMetaCentrosDesdeNube(data.calidad.datos);
+        calidadPorMes = agruparCalidadPorMes(calidadLimpiaCloud, calidadCloudFecha);
+        calidadMetaCentrosPorMes = agruparMetaCentrosDesdeNube(calidadLimpiaCloud);
         const mesHoy = getMesKeyHoy();
         if (!calidadPorMes[mesHoy]) calidadPorMes[mesHoy] = [];
         seleccionarMesCalidad(mesHoy);
@@ -2661,10 +2680,13 @@
         document.getElementById('status-calidad').innerText = "Aún no hay datos de Calidad en la nube. Sube tu primer Excel CENTRO.xlsx y se guardará automáticamente.";
       }
 
-      // Cargar TMO si existe en la nube (agrupado por historial mensual)
-      if (data.tmo && Array.isArray(data.tmo.datos) && data.tmo.datos.length > 0) {
+      // Cargar TMO si existe en la nube (filtrando cualquier registro no-TMO por seguridad)
+      const tmoLimpiaCloud = (data.tmo && Array.isArray(data.tmo.datos))
+        ? data.tmo.datos.filter(r => r && !r._FCR_STORE && !Array.isArray(r.ag))
+        : [];
+      if (tmoLimpiaCloud.length > 0) {
         tmoCloudFecha = data.tmo.fecha || '';
-        tmoPorMes = agruparTMOPorMes(data.tmo.datos, tmoCloudFecha);
+        tmoPorMes = agruparTMOPorMes(tmoLimpiaCloud, tmoCloudFecha);
         const mesHoy = getMesKeyHoy();
         if (!tmoPorMes[mesHoy]) tmoPorMes[mesHoy] = [];
         seleccionarMesTMO(mesHoy);
@@ -2676,7 +2698,7 @@
         document.getElementById('status-tmo').innerText = "Aún no hay datos de TMO en la nube. Sube tus archivos Llamadas CAT y se guardarán automáticamente.";
       }
 
-      // Cargar FCR si existe en la nube (o respaldos locales / base precargada 2026)
+      // Cargar FCR si existe en la nube (hoja dedicada data.fcr o registro _FCR_STORE en Calidad)
       if (data.fcr && data.fcr.datos) {
         const fcrPayload = Array.isArray(data.fcr.datos) ? data.fcr.datos[0] : data.fcr.datos;
         if (fcrPayload && Array.isArray(fcrPayload.ag) && fcrPayload.ag.length > 0) {
@@ -2684,6 +2706,8 @@
         } else {
           inicializarFCRFallback();
         }
+      } else if (fcrRecordEnNube) {
+        cargarFCRDesdeObjeto(fcrRecordEnNube.data, fcrRecordEnNube.fecha || (data.calidad && data.calidad.fecha) || '', 'nube');
       } else {
         inicializarFCRFallback();
       }
@@ -2786,13 +2810,48 @@
         }
       }
 
-      const payload = {
-        clave: "",
-        tipo: tipo,
-        datos: tipo === 'calidad'
-          ? obtenerTodosRegistrosCalidad()
-          : (tipo === 'fcr' ? obtenerDatosCompactosFCR() : obtenerTodosRegistrosTMO())
-      };
+      let payload;
+      if (tipo === 'fcr') {
+        // Guardar FCR dentro del canal 'calidad' como registro _FCR_STORE preservando 100% los datos de Calidad y sin tocar TMO
+        let baseCalidad = null;
+        try {
+          const prevResp = await fetch(API_URL);
+          const prevData = await prevResp.json();
+          if (prevData && prevData.calidad && Array.isArray(prevData.calidad.datos)) {
+            baseCalidad = prevData.calidad.datos.filter(r => r && !r._FCR_STORE);
+          }
+        } catch (_) {
+          if (calidadCargadaDeNube) {
+            baseCalidad = obtenerTodosRegistrosCalidad().filter(r => r && !r._FCR_STORE);
+          }
+        }
+        if (baseCalidad === null) {
+          guardarFCREnCacheLocal();
+          statusEl.innerHTML = '⚠️ <span style="color:#b45309; font-weight:700;">No se pudo verificar la nube antes de guardar FCR (guardado solo en local para proteger Calidad y TMO).</span>';
+          if (btn) {
+            btn.style.display = 'inline-block';
+            btn.disabled = false;
+            btn.innerText = '🔄 Reintentar guardado';
+          }
+          return;
+        }
+        const fcrRecord = {
+          _FCR_STORE: true,
+          fecha: new Date().toISOString(),
+          data: fcrData
+        };
+        payload = {
+          clave: "",
+          tipo: "calidad",
+          datos: baseCalidad.concat([fcrRecord])
+        };
+      } else {
+        payload = {
+          clave: "",
+          tipo: tipo,
+          datos: tipo === 'calidad' ? obtenerTodosRegistrosCalidad() : obtenerTodosRegistrosTMO()
+        };
+      }
 
       const resp = await fetch(API_URL, {
         method: "POST",
@@ -4388,6 +4447,8 @@
   function agruparTMOPorMes(rows, refIsoFecha, fallbackMesKey) {
     const grupos = {};
     if (!Array.isArray(rows) || !rows.length) return grupos;
+    rows = rows.filter(r => r && !r._FCR_STORE && !Array.isArray(r.ag));
+    if (!rows.length) return grupos;
     const refDate = refIsoFecha ? new Date(refIsoFecha) : new Date();
     const keys = Object.keys(rows[0] || {});
     const colFecha = keys.find(k => k.toUpperCase().includes('FECHA INICIO')) || keys[3];
@@ -5760,9 +5821,11 @@
       }
     }
 
-    // Seleccionar automáticamente el mes actual al cargar/recargar por primera vez
+    // Seleccionar automáticamente Lima y el mes actual al cargar/recargar por primera vez
     if (!fcrPeriodoInicializado) {
       fcrPeriodoInicializado = true;
+      const centroSel = document.getElementById('fcr-filter-centro');
+      if (centroSel) centroSel.value = 'Lima';
       const mesActualIdx = new Date().getMonth();
       const perSel = document.getElementById('fcr-filter-periodo');
       if (perSel) perSel.value = `M_${mesActualIdx}`;
